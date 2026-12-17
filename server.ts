@@ -143,8 +143,17 @@ async function verifyFirebaseAuth(
   }
 }
 
+function getHostingerToken(): string {
+  const raw = process.env.HOSTINGER_API_TOKEN || '';
+  return raw
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .replace(/^Bearer\s+/i, '')
+    .trim();
+}
+
 async function fetchHostingerApi(endpointPath: string): Promise<{ ok: boolean; status: number; data: unknown }> {
-  const token = process.env.HOSTINGER_API_TOKEN?.trim();
+  const token = getHostingerToken();
   if (!token) {
     return {
       ok: false,
@@ -158,8 +167,7 @@ async function fetchHostingerApi(endpointPath: string): Promise<{ ok: boolean; s
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'User-Agent': 'PropTrack-CRM/1.0',
+      'User-Agent': 'Mozilla/5.0 (compatible; PropTrackCRM/1.0)',
     },
     signal: AbortSignal.timeout(10000),
   });
@@ -200,7 +208,7 @@ async function createAppServer(): Promise<void> {
 
   app.get('/api/hostinger/config', (_req, res) => {
     res.json({
-      configured: Boolean(process.env.HOSTINGER_API_TOKEN?.trim()),
+      configured: Boolean(getHostingerToken()),
       appUrl: process.env.APP_URL || '',
       firebaseProjectId: firebaseConfig.projectId || '',
       firebaseAuthDomain: firebaseConfig.authDomain || '',
@@ -213,11 +221,11 @@ async function createAppServer(): Promise<void> {
       res.status(404).json({ error: '.htaccess template not found.' });
       return;
     }
-    res.download(htaccessPath, '.htaccess');
+    res.download(htaccessPath, '.htaccess', { dotfiles: 'allow' });
   });
 
   app.get('/api/hostinger/overview', verifyFirebaseAuth, async (_req, res) => {
-    if (!process.env.HOSTINGER_API_TOKEN?.trim()) {
+    if (!getHostingerToken()) {
       res.status(503).json({
         error: 'HOSTINGER_API_TOKEN is missing. Add it under Settings -> Secrets to load live Hostinger sites and domains.',
       });
@@ -232,14 +240,14 @@ async function createAppServer(): Promise<void> {
 
       if (websitesRes.status === 401 || domainsRes.status === 401) {
         res.status(401).json({
-          error: 'Hostinger API rejected the configured HOSTINGER_API_TOKEN. Check that your hPanel API token is active.',
+          error: 'Hostinger API rejected the configured HOSTINGER_API_TOKEN. Check that your hPanel API token is active and copied without quotes or a "Bearer " prefix.',
         });
         return;
       }
 
       if (websitesRes.status === 403 && domainsRes.status === 403) {
         res.status(403).json({
-          error: 'Hostinger API returned 403 Forbidden. Verify that your hPanel API token has Hosting and Domains read permissions.',
+          error: 'Hostinger API returned 403 Forbidden. Generate a fresh token in Hostinger hPanel -> Profile -> API with Hosting and Domains permissions and update HOSTINGER_API_TOKEN.',
         });
         return;
       }
@@ -267,7 +275,7 @@ async function createAppServer(): Promise<void> {
       return;
     }
 
-    if (!process.env.HOSTINGER_API_TOKEN?.trim()) {
+    if (!getHostingerToken()) {
       res.status(503).json({ error: 'HOSTINGER_API_TOKEN is not configured.' });
       return;
     }
@@ -390,7 +398,7 @@ async function createAppServer(): Promise<void> {
     }
   });
 
-  app.all('/api/{*splat}', (_req, res) => {
+  app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'API route not found.' });
   });
 
@@ -403,8 +411,13 @@ async function createAppServer(): Promise<void> {
     app.use(vite.middlewares);
   } else {
     app.use(express.static(DIST_DIR));
-    app.get('{*splat}', (_req, res) => {
-      res.sendFile(path.join(DIST_DIR, 'index.html'));
+    app.get('*', (_req, res) => {
+      const indexFile = path.join(DIST_DIR, 'index.html');
+      if (!fs.existsSync(indexFile)) {
+        res.status(503).send('Production build missing. Run "npm run build" first.');
+        return;
+      }
+      res.sendFile(indexFile);
     });
   }
 

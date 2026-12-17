@@ -67,7 +67,7 @@ service cloud.firestore {
         && isValidId(userId)
         && isValidId(clientId)
         && request.auth.uid == userId
-        && existing().ownerId == request.auth.uid;
+        && (resource == null || existing().ownerId == request.auth.uid);
 
       allow list: if isVerifiedUser()
         && isValidId(userId)
@@ -129,7 +129,7 @@ service cloud.firestore {
         && isValidId(userId)
         && isValidId(subId)
         && request.auth.uid == userId
-        && existing().ownerId == request.auth.uid;
+        && (resource == null || existing().ownerId == request.auth.uid);
 
       allow list: if isVerifiedUser()
         && isValidId(userId)

@@ -1,3 +1,4 @@
+Options -Indexes -MultiViews +SymLinksIfOwnerMatch
 DirectoryIndex index.html
 
 <IfModule mod_rewrite.c>
