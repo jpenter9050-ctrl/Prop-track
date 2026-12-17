@@ -767,17 +767,6 @@ function CRMWorkspace() {
                 >
                   Packages
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('hostinger')}
-                  className={`px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
-                    activeTab === 'hostinger'
-                      ? 'bg-white text-slate-900 shadow-sm font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Hostinger
-                </button>
               </div>
 
               {activeTab !== 'matches' && activeTab !== 'packages' && activeTab !== 'hostinger' && (
