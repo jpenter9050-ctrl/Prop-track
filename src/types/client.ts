@@ -59,7 +59,7 @@ export interface SmartMatch {
   priceDelta: number;
 }
 
-export type ActiveTab = 'all' | 'seller' | 'buyer' | 'matches' | 'packages' | 'hostinger';
+export type ActiveTab = 'all' | 'seller' | 'buyer' | 'matches' | 'packages';
 export type ViewMode = 'grid' | 'table';
 
 export enum BrokerPlanId {

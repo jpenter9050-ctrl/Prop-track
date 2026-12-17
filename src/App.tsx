@@ -15,7 +15,6 @@ import {
   Menu,
   Plus,
   Search,
-  Server,
   ShieldCheck,
   Sparkles,
   Upload,
@@ -27,7 +26,6 @@ import { ClientModal } from './components/ClientModal';
 import { ClientTable } from './components/ClientTable';
 import { DeleteModal } from './components/DeleteModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { HostingerView } from './components/HostingerView';
 import { PackagesView } from './components/PackagesView';
 import { RestoreModal } from './components/RestoreModal';
 import { SmartMatchesView } from './components/SmartMatchesView';
@@ -318,8 +316,6 @@ function CRMWorkspace() {
       ? 'Buyers (Demand)'
       : activeTab === 'matches'
       ? 'Smart Matches'
-      : activeTab === 'hostinger'
-      ? 'Hostinger Connect'
       : 'Broker Packages';
 
   const hasActiveFilters =
@@ -440,23 +436,6 @@ function CRMWorkspace() {
               {subscription && subscription.status === 'active'
                 ? `${daysRemaining}d`
                 : 'Trial'}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('hostinger');
-              setMobileMenuOpen(false);
-            }}
-            className={`w-full px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-between transition-colors whitespace-nowrap ${
-              activeTab === 'hostinger'
-                ? 'bg-indigo-50 text-indigo-700 font-semibold'
-                : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            <span className="flex items-center gap-2.5">
-              <Server className="w-4 h-4" />
-              <span>Hostinger Connect</span>
             </span>
           </button>
         </div>
@@ -605,7 +584,7 @@ function CRMWorkspace() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            {activeTab !== 'matches' && activeTab !== 'packages' && activeTab !== 'hostinger' && (
+            {activeTab !== 'matches' && activeTab !== 'packages' && (
               <div className="hidden sm:flex items-center p-1 bg-slate-100 rounded-lg">
                 <button
                   type="button"
@@ -647,7 +626,6 @@ function CRMWorkspace() {
 
         <main className="flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
           {activeTab !== 'packages' &&
-            activeTab !== 'hostinger' &&
             (!subscription || subscription.status !== 'active') && (
             <section className="bg-white rounded-xl border border-indigo-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="text-xs sm:text-sm text-slate-700">
@@ -687,7 +665,7 @@ function CRMWorkspace() {
           )}
 
           {/* KPI Summary Row */}
-          {activeTab !== 'packages' && activeTab !== 'hostinger' && (
+          {activeTab !== 'packages' && (
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
               <div>
@@ -769,7 +747,7 @@ function CRMWorkspace() {
                 </button>
               </div>
 
-              {activeTab !== 'matches' && activeTab !== 'packages' && activeTab !== 'hostinger' && (
+              {activeTab !== 'matches' && activeTab !== 'packages' && (
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 md:max-w-xl">
                   <div className="relative flex-1">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -842,13 +820,7 @@ function CRMWorkspace() {
 
           {/* Content Area */}
           <section>
-            {activeTab === 'hostinger' ? (
-              <HostingerView
-                isCloudSynced={isCloudSynced}
-                onGoogleSignIn={handleGoogleSignIn}
-                onToast={showToast}
-              />
-            ) : activeTab === 'packages' ? (
+            {activeTab === 'packages' ? (
               <PackagesView
                 subscription={subscription}
                 daysRemaining={daysRemaining}
