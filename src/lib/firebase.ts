@@ -4,6 +4,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signOut,
+  User,
 } from 'firebase/auth';
 import {
   doc,
@@ -17,6 +18,16 @@ const app = initializeApp(firebaseConfig);
 // CRITICAL: Pass firestoreDatabaseId explicitly to connect to the provisioned Enterprise database
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+
+export const OWNER_EMAIL = 'jpenter9050@gmail.com';
+
+export function isOwnerAccount(user: User | null): boolean {
+  return Boolean(
+    user &&
+      user.emailVerified &&
+      user.email?.toLowerCase() === OWNER_EMAIL
+  );
+}
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

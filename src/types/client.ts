@@ -87,8 +87,35 @@ export interface BrokerSubscription {
   status: 'active' | 'expired';
   trialUsed: boolean;
   paymentRef: string;
+  payerUpiId?: string;
   activatedAtMs: number;
   expiresAtMs: number;
+}
+
+export type UpiPaymentChannel = 'Google Pay' | 'Any UPI App';
+
+export interface OwnerPaymentConfig {
+  upiId: string;
+  payeeName: string;
+  updatedBy?: string;
+  updatedAtMs?: number;
+}
+
+export interface UpiPaymentReceipt {
+  id: string;
+  ownerId: string;
+  clientEmail: string;
+  clientName: string;
+  planId: BrokerPlanId.PRO_6M | BrokerPlanId.PRO_1Y;
+  planLabel: string;
+  amountINR: number;
+  payerUpiId: string;
+  ownerUpiId: string;
+  paymentApp: UpiPaymentChannel;
+  utrRef: string;
+  status: 'submitted' | 'verified';
+  createdAtMs: number;
+  verifiedAtMs?: number;
 }
 
 // Validation constants synchronized verbatim with firebase-blueprint.json
@@ -105,3 +132,16 @@ export const CLIENT_LIMITS = {
   PRICE_MAX: 1000000000000,
   OWNER_ID_PATTERN: /^[a-zA-Z0-9_-]+$/,
 } as const;
+
+export const PAYMENT_LIMITS = {
+  UPI_MIN: 5,
+  UPI_MAX: 100,
+  UPI_VPA_PATTERN: /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/,
+  PAYEE_NAME_MIN: 1,
+  PAYEE_NAME_MAX: 80,
+  UTR_MIN: 6,
+  UTR_MAX: 100,
+  AMOUNT_MIN: 1,
+  AMOUNT_MAX: 100000,
+} as const;
+

@@ -61,8 +61,13 @@ function CRMWorkspace() {
 
   const {
     subscription,
+    ownerPaymentConfig,
+    paymentReceipts,
+    isOwner,
     daysRemaining,
     activatePackage,
+    saveOwnerPaymentConfig,
+    verifyPaymentReceipt,
   } = useSubscription();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('all');
@@ -823,8 +828,15 @@ function CRMWorkspace() {
             {activeTab === 'packages' ? (
               <PackagesView
                 subscription={subscription}
+                ownerPaymentConfig={ownerPaymentConfig}
+                paymentReceipts={paymentReceipts}
+                isCloudSynced={isCloudSynced}
+                isOwner={isOwner}
                 daysRemaining={daysRemaining}
+                onGoogleSignIn={handleGoogleSignIn}
                 onActivatePackage={activatePackage}
+                onSaveOwnerPaymentConfig={saveOwnerPaymentConfig}
+                onVerifyPaymentReceipt={verifyPaymentReceipt}
                 onToast={showToast}
               />
             ) : loading ? (

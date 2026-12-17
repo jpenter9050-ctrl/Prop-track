@@ -126,6 +126,11 @@
           "maxLength": 100,
           "description": "Optional UPI or transaction reference note for paid activation."
         },
+        "payerUpiId": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Client UPI ID used to pay the owner account."
+        },
         "ownerId": {
           "type": "string",
           "minLength": 1,
@@ -166,6 +171,130 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "OwnerPaymentConfig": {
+      "title": "OwnerPaymentConfig",
+      "description": "Owner receiving UPI VPA and payee display name for client payments.",
+      "type": "object",
+      "properties": {
+        "upiId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9._\\-]+@[a-zA-Z0-9.\\-]+$",
+          "description": "Owner receiving UPI ID (VPA)."
+        },
+        "payeeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Owner display name shown in UPI apps."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the owner who updated the payment config."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when payment config was last updated."
+        }
+      },
+      "required": ["upiId", "payeeName", "updatedBy", "updatedAt"]
+    },
+    "UpiPaymentReceipt": {
+      "title": "UpiPaymentReceipt",
+      "description": "UPI payment submitted by a client from Google Pay or any UPI ID to the owner account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the paying client."
+        },
+        "clientEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Email of the paying client."
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name of the paying client."
+        },
+        "planId": {
+          "type": "string",
+          "enum": ["pro_6m", "pro_1y"],
+          "description": "Package purchased."
+        },
+        "planLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Human-readable package title."
+        },
+        "amountINR": {
+          "type": "number",
+          "description": "Amount paid in INR."
+        },
+        "payerUpiId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9._\\-]+@[a-zA-Z0-9.\\-]+$",
+          "description": "Client UPI ID used for payment."
+        },
+        "ownerUpiId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9._\\-]+@[a-zA-Z0-9.\\-]+$",
+          "description": "Owner receiving UPI ID paid to."
+        },
+        "paymentApp": {
+          "type": "string",
+          "enum": ["Google Pay", "Any UPI App"],
+          "description": "UPI channel selected by the client."
+        },
+        "utrRef": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 100,
+          "description": "UPI UTR or transaction reference number."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["submitted", "verified"],
+          "description": "Verification status of the UPI payment."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the payment was submitted."
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the owner verified the payment."
+        }
+      },
+      "required": [
+        "ownerId",
+        "planId",
+        "planLabel",
+        "amountINR",
+        "payerUpiId",
+        "ownerUpiId",
+        "paymentApp",
+        "utrRef",
+        "status",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -180,6 +309,18 @@
         "$ref": "#/entities/BrokerSubscription"
       },
       "description": "Private broker package and trial activation record owned by an authenticated broker."
+    },
+    "/appConfig/{configId}": {
+      "schema": {
+        "$ref": "#/entities/OwnerPaymentConfig"
+      },
+      "description": "Application-wide owner UPI receiving account configuration."
+    },
+    "/payments/{paymentId}": {
+      "schema": {
+        "$ref": "#/entities/UpiPaymentReceipt"
+      },
+      "description": "UPI payment receipts submitted by clients paying the owner account."
     }
   }
 }

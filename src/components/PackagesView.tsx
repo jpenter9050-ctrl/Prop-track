@@ -7,97 +7,99 @@ import {
   Copy,
   CreditCard,
   ExternalLink,
+  LogIn,
   Pencil,
   QrCode,
   ShieldCheck,
   Smartphone,
+  Wallet,
   X,
 } from 'lucide-react';
-import { BROKER_PACKAGES } from '../hooks/useSubscription';
+import { ActivatePackageOptions, BROKER_PACKAGES } from '../hooks/useSubscription';
 import {
   BrokerPackageOption,
   BrokerPlanId,
   BrokerSubscription,
+  OwnerPaymentConfig,
+  PAYMENT_LIMITS,
+  UpiPaymentChannel,
+  UpiPaymentReceipt,
 } from '../types/client';
-
-const MERCHANT_UPI_STORAGE_KEY = 'proptrack_merchant_upi_v1';
-
-interface MerchantUpiConfig {
-  upiId: string;
-  payeeName: string;
-}
-
-function loadMerchantUpi(): MerchantUpiConfig {
-  try {
-    const raw = localStorage.getItem(MERCHANT_UPI_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<MerchantUpiConfig>;
-      return {
-        upiId: String(parsed.upiId || '').trim(),
-        payeeName: String(parsed.payeeName || 'PropTrack CRM').trim(),
-      };
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return { upiId: '', payeeName: 'PropTrack CRM' };
-}
-
-function saveMerchantUpi(config: MerchantUpiConfig) {
-  try {
-    localStorage.setItem(MERCHANT_UPI_STORAGE_KEY, JSON.stringify(config));
-  } catch {
-    // ignore storage errors
-  }
-}
 
 interface PackagesViewProps {
   subscription: BrokerSubscription | null;
+  ownerPaymentConfig: OwnerPaymentConfig | null;
+  paymentReceipts: UpiPaymentReceipt[];
+  isCloudSynced: boolean;
+  isOwner: boolean;
   daysRemaining: number;
-  onActivatePackage: (pkg: BrokerPackageOption, paymentRef?: string) => Promise<void>;
+  onGoogleSignIn: () => Promise<void>;
+  onActivatePackage: (
+    pkg: BrokerPackageOption,
+    options?: ActivatePackageOptions
+  ) => Promise<void>;
+  onSaveOwnerPaymentConfig: (upiId: string, payeeName: string) => Promise<void>;
+  onVerifyPaymentReceipt: (paymentId: string) => Promise<void>;
   onToast: (message: string, isError?: boolean) => void;
 }
 
 export const PackagesView: React.FC<PackagesViewProps> = ({
   subscription,
+  ownerPaymentConfig,
+  paymentReceipts,
+  isCloudSynced,
+  isOwner,
   daysRemaining,
+  onGoogleSignIn,
   onActivatePackage,
+  onSaveOwnerPaymentConfig,
+  onVerifyPaymentReceipt,
   onToast,
 }) => {
   const [selectedPaidPkg, setSelectedPaidPkg] = useState<BrokerPackageOption | null>(null);
+  const [payerUpiId, setPayerUpiId] = useState('');
+  const [paymentApp, setPaymentApp] = useState<UpiPaymentChannel>('Google Pay');
   const [paymentRef, setPaymentRef] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const [merchantUpi, setMerchantUpi] = useState<MerchantUpiConfig>(() => loadMerchantUpi());
-  const [editingUpi, setEditingUpi] = useState(false);
-  const [upiDraft, setUpiDraft] = useState(merchantUpi.upiId);
-  const [payeeDraft, setPayeeDraft] = useState(merchantUpi.payeeName);
+  const [editingOwnerUpi, setEditingOwnerUpi] = useState(false);
+  const [upiDraft, setUpiDraft] = useState('');
+  const [payeeDraft, setPayeeDraft] = useState('PropTrack CRM');
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
-  const isValidUpiId = useMemo(
-    () => /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/.test(merchantUpi.upiId.trim()),
-    [merchantUpi.upiId]
+  const hasValidOwnerUpi = useMemo(
+    () =>
+      Boolean(
+        ownerPaymentConfig?.upiId &&
+          PAYMENT_LIMITS.UPI_VPA_PATTERN.test(ownerPaymentConfig.upiId.trim())
+      ),
+    [ownerPaymentConfig]
   );
 
-  const upiUri = useMemo(() => {
-    if (!selectedPaidPkg || !isValidUpiId) return '';
+  const upiQueryParams = useMemo(() => {
+    if (!selectedPaidPkg || !hasValidOwnerUpi || !ownerPaymentConfig) return '';
     const params = new URLSearchParams({
-      pa: merchantUpi.upiId.trim(),
-      pn: merchantUpi.payeeName.trim() || 'PropTrack CRM',
+      pa: ownerPaymentConfig.upiId.trim(),
+      pn: ownerPaymentConfig.payeeName.trim() || 'PropTrack CRM',
       am: String(selectedPaidPkg.priceINR),
       cu: 'INR',
       tn: `PropTrack ${selectedPaidPkg.name}`,
     });
-    return `upi://pay?${params.toString()}`;
-  }, [isValidUpiId, merchantUpi.payeeName, merchantUpi.upiId, selectedPaidPkg]);
+    return params.toString();
+  }, [hasValidOwnerUpi, ownerPaymentConfig, selectedPaidPkg]);
+
+  const gpayUri = upiQueryParams ? `tez://upi/pay?${upiQueryParams}` : '';
+  const anyUpiUri = upiQueryParams ? `upi://pay?${upiQueryParams}` : '';
 
   useEffect(() => {
     let cancelled = false;
-    if (!upiUri) {
+    if (!anyUpiUri) {
       setQrDataUrl('');
       return;
     }
-    QRCode.toDataURL(upiUri, {
+    QRCode.toDataURL(anyUpiUri, {
       width: 220,
       margin: 1,
       color: { dark: '#0f172a', light: '#ffffff' },
@@ -112,28 +114,31 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [upiUri]);
+  }, [anyUpiUri]);
 
-  const handleSaveMerchantUpi = (e: React.FormEvent) => {
+  const handleSaveOwnerUpi = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedId = upiDraft.trim();
-    const trimmedName = payeeDraft.trim() || 'PropTrack CRM';
-    if (!/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/.test(trimmedId)) {
-      onToast('Enter a valid UPI ID (e.g., name@okaxis or number@ybl).', true);
-      return;
+    if (savingConfig) return;
+    setSavingConfig(true);
+    try {
+      await onSaveOwnerPaymentConfig(upiDraft, payeeDraft);
+      setEditingOwnerUpi(false);
+      onToast('Owner receiving UPI account saved.');
+    } catch (err) {
+      onToast(
+        err instanceof Error ? err.message : 'Unable to save owner UPI account.',
+        true
+      );
+    } finally {
+      setSavingConfig(false);
     }
-    const nextConfig = { upiId: trimmedId, payeeName: trimmedName };
-    setMerchantUpi(nextConfig);
-    saveMerchantUpi(nextConfig);
-    setEditingUpi(false);
-    onToast('Merchant UPI ID saved.');
   };
 
-  const handleCopyUpi = async () => {
-    if (!merchantUpi.upiId) return;
+  const handleCopyOwnerUpi = async () => {
+    if (!ownerPaymentConfig?.upiId) return;
     try {
-      await navigator.clipboard.writeText(merchantUpi.upiId);
-      onToast('UPI ID copied to clipboard.');
+      await navigator.clipboard.writeText(ownerPaymentConfig.upiId);
+      onToast('Owner UPI ID copied to clipboard.');
     } catch {
       onToast('Could not copy UPI ID.', true);
     }
@@ -155,21 +160,50 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   const handleConfirmPaid = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPaidPkg || submitting) return;
+
+    const cleanPayerUpi = payerUpiId.trim();
+    if (
+      cleanPayerUpi.length < PAYMENT_LIMITS.UPI_MIN ||
+      !PAYMENT_LIMITS.UPI_VPA_PATTERN.test(cleanPayerUpi)
+    ) {
+      onToast('Enter your valid Google Pay or UPI ID (e.g., name@okaxis or name@ybl).', true);
+      return;
+    }
+
     const cleanRef = paymentRef.trim();
-    if (cleanRef.length < 6) {
+    if (cleanRef.length < PAYMENT_LIMITS.UTR_MIN) {
       onToast('Enter your UPI UTR / transaction reference number (min 6 characters).', true);
       return;
     }
+
     setSubmitting(true);
     try {
-      await onActivatePackage(selectedPaidPkg, `UPI:${cleanRef}`);
-      onToast(`${selectedPaidPkg.name} activated via UPI.`);
+      await onActivatePackage(selectedPaidPkg, {
+        utrRef: cleanRef,
+        payerUpiId: cleanPayerUpi,
+        paymentApp,
+      });
+      onToast(`${selectedPaidPkg.name} activated. Payment recorded for owner review.`);
       setSelectedPaidPkg(null);
       setPaymentRef('');
+      setPayerUpiId('');
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Unable to activate package.', true);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleVerifyReceipt = async (paymentId: string) => {
+    if (verifyingId) return;
+    setVerifyingId(paymentId);
+    try {
+      await onVerifyPaymentReceipt(paymentId);
+      onToast('Payment marked as verified.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to verify payment.', true);
+    } finally {
+      setVerifyingId(null);
     }
   };
 
@@ -210,6 +244,12 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                 </span>
                 <span className="text-slate-300" aria-hidden="true">·</span>
                 <span>Valid until {formatExpiry(subscription.expiresAtMs)}</span>
+                {subscription.payerUpiId && (
+                  <>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span className="font-mono">From {subscription.payerUpiId}</span>
+                  </>
+                )}
                 {subscription.paymentRef && (
                   <>
                     <span className="text-slate-300" aria-hidden="true">·</span>
@@ -224,7 +264,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                 No Active Package
               </h2>
               <p className="text-xs text-slate-600">
-                Start with a 15-day free trial activation or pay via UPI for the 6-month (₹1,200/-) or 1-year (₹2,200/-) package.
+                Start with a 15-day free trial or pay via Google Pay / any UPI ID directly to the owner account.
               </p>
             </>
           )}
@@ -242,44 +282,50 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setUpiDraft(merchantUpi.upiId);
-              setPayeeDraft(merchantUpi.payeeName);
-              setEditingUpi((prev) => !prev);
-            }}
-            className="text-xs font-medium text-indigo-700 hover:text-indigo-800 inline-flex items-center gap-1.5"
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            <span>
-              {isValidUpiId
-                ? `Receiving UPI: ${merchantUpi.upiId}`
-                : 'Configure Receiver UPI ID'}
-            </span>
-            <Pencil className="w-3 h-3" />
-          </button>
+          {isOwner ? (
+            <button
+              type="button"
+              onClick={() => {
+                setUpiDraft(ownerPaymentConfig?.upiId || '');
+                setPayeeDraft(ownerPaymentConfig?.payeeName || 'PropTrack CRM');
+                setEditingOwnerUpi((prev) => !prev);
+              }}
+              className="text-xs font-medium text-indigo-700 hover:text-indigo-800 inline-flex items-center gap-1.5"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>
+                {hasValidOwnerUpi
+                  ? `Owner UPI: ${ownerPaymentConfig?.upiId}`
+                  : 'Set Owner Receiving UPI ID'}
+              </span>
+              <Pencil className="w-3 h-3" />
+            </button>
+          ) : isCloudSynced && hasValidOwnerUpi ? (
+            <p className="text-xs font-mono text-slate-600">
+              Owner UPI: {ownerPaymentConfig?.upiId}
+            </p>
+          ) : null}
         </div>
       </section>
 
-      {/* Receiver UPI Configuration Panel */}
-      {editingUpi && (
+      {/* Owner UPI Account Configuration Panel (Owner Only) */}
+      {isOwner && editingOwnerUpi && (
         <section className="bg-white rounded-xl border border-indigo-200 p-5">
-          <form onSubmit={handleSaveMerchantUpi} className="space-y-4">
+          <form onSubmit={(e) => void handleSaveOwnerUpi(e)} className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">
-                  UPI Payment Receiver Settings
+                  Owner Receiving UPI Account
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Payments via QR code and UPI apps will be addressed to this VPA.
+                  All clients paying with Google Pay or any UPI app will send payments to this UPI ID.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setEditingUpi(false)}
+                onClick={() => setEditingOwnerUpi(false)}
                 className="w-7 h-7 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center"
-                aria-label="Close UPI settings"
+                aria-label="Close owner UPI settings"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -287,26 +333,30 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="merchant-upi-id" className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Merchant / Receiver UPI ID (VPA) *
+                <label htmlFor="owner-upi-id" className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Owner UPI ID (VPA) *
                 </label>
                 <input
-                  id="merchant-upi-id"
+                  id="owner-upi-id"
                   type="text"
                   required
+                  minLength={PAYMENT_LIMITS.UPI_MIN}
+                  maxLength={PAYMENT_LIMITS.UPI_MAX}
                   value={upiDraft}
                   onChange={(e) => setUpiDraft(e.target.value)}
-                  placeholder="e.g., brokername@okaxis"
+                  placeholder="e.g., jpenter9050@okaxis or 9820123456@ybl"
                   className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
               </div>
               <div>
-                <label htmlFor="merchant-payee-name" className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Payee Display Name
+                <label htmlFor="owner-payee-name" className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Owner / Business Display Name *
                 </label>
                 <input
-                  id="merchant-payee-name"
+                  id="owner-payee-name"
                   type="text"
+                  required
+                  maxLength={PAYMENT_LIMITS.PAYEE_NAME_MAX}
                   value={payeeDraft}
                   onChange={(e) => setPayeeDraft(e.target.value)}
                   placeholder="PropTrack CRM"
@@ -318,16 +368,17 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setEditingUpi(false)}
+                onClick={() => setEditingOwnerUpi(false)}
                 className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg"
+                disabled={savingConfig}
+                className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg"
               >
-                Save UPI ID
+                {savingConfig ? 'Saving...' : 'Save Owner UPI Account'}
               </button>
             </div>
           </form>
@@ -414,8 +465,8 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                     onClick={() => {
                       setSelectedPaidPkg(pkg);
                       setPaymentRef('');
-                      setUpiDraft(merchantUpi.upiId);
-                      setPayeeDraft(merchantUpi.payeeName);
+                      setPayerUpiId('');
+                      setPaymentApp('Google Pay');
                     }}
                     className={`w-full py-2.5 px-4 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap inline-flex items-center justify-center gap-2 ${
                       isBestValue
@@ -426,8 +477,8 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                     <QrCode className="w-4 h-4" />
                     <span>
                       {isCurrent
-                        ? `Renew via UPI (₹${pkg.priceINR.toLocaleString('en-IN')}/-)`
-                        : `Pay ₹${pkg.priceINR.toLocaleString('en-IN')}/- via UPI`}
+                        ? `Renew via Google Pay / UPI (₹${pkg.priceINR.toLocaleString('en-IN')}/-)`
+                        : `Pay ₹${pkg.priceINR.toLocaleString('en-IN')}/- via Google Pay / UPI`}
                     </span>
                   </button>
                 )}
@@ -437,7 +488,90 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
         })}
       </section>
 
-      {/* UPI Checkout & Activation Modal */}
+      {/* Client Payment Receipts / Owner Incoming Payments Table */}
+      {isCloudSynced && paymentReceipts.length > 0 && (
+        <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-indigo-600" />
+              <h3 className="text-sm font-semibold text-slate-900">
+                {isOwner ? 'Client UPI Payments to Owner Account' : 'Your UPI Payment History'}
+              </h3>
+            </div>
+            <span className="text-xs font-mono tabular-nums text-slate-500">
+              {paymentReceipts.length} {paymentReceipts.length === 1 ? 'payment' : 'payments'}
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                  {isOwner && <th className="py-2.5 px-4 font-semibold">Client</th>}
+                  <th className="py-2.5 px-4 font-semibold">Plan</th>
+                  <th className="py-2.5 px-4 font-semibold">From UPI ID</th>
+                  <th className="py-2.5 px-4 font-semibold">App / UTR</th>
+                  <th className="py-2.5 px-4 font-semibold text-right">Amount</th>
+                  <th className="py-2.5 px-4 font-semibold">Status</th>
+                  {isOwner && <th className="py-2.5 px-4 font-semibold text-right">Action</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {paymentReceipts.map((rec) => (
+                  <tr key={rec.id} className="hover:bg-slate-50/70">
+                    {isOwner && (
+                      <td className="py-3 px-4">
+                        <p className="font-medium text-slate-900">{rec.clientName || 'Client'}</p>
+                        <p className="text-slate-500">{rec.clientEmail}</p>
+                      </td>
+                    )}
+                    <td className="py-3 px-4 font-medium text-slate-800">
+                      {rec.planLabel}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-slate-700">
+                      {rec.payerUpiId}
+                    </td>
+                    <td className="py-3 px-4">
+                      <p className="text-slate-700">{rec.paymentApp}</p>
+                      <p className="font-mono text-slate-500">{rec.utrRef}</p>
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                      ₹{rec.amountINR.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3 px-4">
+                      <span
+                        className={`font-semibold ${
+                          rec.status === 'verified' ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {rec.status === 'verified' ? 'Verified' : 'Submitted'}
+                      </span>
+                    </td>
+                    {isOwner && (
+                      <td className="py-3 px-4 text-right">
+                        {rec.status === 'submitted' ? (
+                          <button
+                            type="button"
+                            disabled={verifyingId === rec.id}
+                            onClick={() => void handleVerifyReceipt(rec.id)}
+                            className="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold transition-colors disabled:opacity-50"
+                          >
+                            {verifyingId === rec.id ? 'Verifying...' : 'Mark Verified'}
+                          </button>
+                        ) : (
+                          <span className="text-slate-400">Done</span>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Client Google Pay / Any UPI Checkout Modal */}
       {selectedPaidPkg && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -453,7 +587,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
           <div className="relative bg-white rounded-t-2xl sm:rounded-xl max-w-md w-full border border-slate-200 shadow-xl overflow-hidden">
             <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
               <h3 id="activate-package-title" className="text-base font-semibold text-slate-900">
-                Pay via UPI · {selectedPaidPkg.name}
+                Pay Owner via Google Pay / UPI
               </h3>
               <button
                 type="button"
@@ -468,7 +602,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
             <div className="p-6 space-y-5 max-h-[84vh] overflow-y-auto">
               <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-slate-500">Amount Payable</p>
+                  <p className="text-xs text-slate-500">Amount Payable to Owner</p>
                   <p className="text-sm font-semibold text-slate-900">
                     {selectedPaidPkg.name} ({selectedPaidPkg.durationDays} days)
                   </p>
@@ -478,38 +612,72 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                 </p>
               </div>
 
-              {!isValidUpiId ? (
-                <form onSubmit={handleSaveMerchantUpi} className="space-y-3 bg-amber-50/70 border border-amber-200 rounded-lg p-4">
-                  <p className="text-xs font-semibold text-amber-900">
-                    Enter your Receiving UPI ID (VPA) to generate a live UPI QR code
+              {!isCloudSynced ? (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-5 text-center space-y-3">
+                  <p className="text-sm font-semibold text-slate-900">
+                    Sign in with Google to Pay
                   </p>
-                  <div className="space-y-2.5">
-                    <input
-                      type="text"
-                      required
-                      value={upiDraft}
-                      onChange={(e) => setUpiDraft(e.target.value)}
-                      placeholder="e.g., yourname@okaxis or 9820123456@ybl"
-                      className="w-full px-3 py-2 text-sm font-mono bg-white border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                    />
-                    <input
-                      type="text"
-                      value={payeeDraft}
-                      onChange={(e) => setPayeeDraft(e.target.value)}
-                      placeholder="Payee Name (PropTrack CRM)"
-                      className="w-full px-3 py-2 text-sm bg-white border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                    />
-                  </div>
+                  <p className="text-xs text-slate-600">
+                    Sign in with your Google account so your UPI payment to the owner account is recorded and your plan syncs across devices.
+                  </p>
                   <button
-                    type="submit"
-                    className="w-full py-2 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors"
+                    type="button"
+                    onClick={() => void onGoogleSignIn()}
+                    className="w-full py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
                   >
-                    Generate UPI QR &amp; Pay Link
+                    <LogIn className="w-4 h-4" />
+                    <span>Sign in with Google</span>
                   </button>
-                </form>
+                </div>
+              ) : !hasValidOwnerUpi ? (
+                isOwner ? (
+                  <form
+                    onSubmit={(e) => void handleSaveOwnerUpi(e)}
+                    className="space-y-3 bg-amber-50/70 border border-amber-200 rounded-lg p-4"
+                  >
+                    <p className="text-xs font-semibold text-amber-900">
+                      Set your Owner Receiving UPI ID so clients can pay you via Google Pay or any UPI app
+                    </p>
+                    <div className="space-y-2.5">
+                      <input
+                        type="text"
+                        required
+                        minLength={PAYMENT_LIMITS.UPI_MIN}
+                        maxLength={PAYMENT_LIMITS.UPI_MAX}
+                        value={upiDraft}
+                        onChange={(e) => setUpiDraft(e.target.value)}
+                        placeholder="e.g., jpenter9050@okaxis or 9820123456@ybl"
+                        className="w-full px-3 py-2 text-sm font-mono bg-white border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                      />
+                      <input
+                        type="text"
+                        required
+                        maxLength={PAYMENT_LIMITS.PAYEE_NAME_MAX}
+                        value={payeeDraft}
+                        onChange={(e) => setPayeeDraft(e.target.value)}
+                        placeholder="Owner / Business Name"
+                        className="w-full px-3 py-2 text-sm bg-white border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={savingConfig}
+                      className="w-full py-2 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors"
+                    >
+                      {savingConfig ? 'Saving...' : 'Save Owner UPI ID'}
+                    </button>
+                  </form>
+                ) : (
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-xs text-amber-900 space-y-1">
+                    <p className="font-semibold">Owner UPI Account Pending Setup</p>
+                    <p>
+                      The account owner has not configured a receiving UPI ID yet. Please ask the owner to sign in and save their receiving UPI ID under Broker Packages.
+                    </p>
+                  </div>
+                )
               ) : (
                 <div className="space-y-4">
-                  <div className="flex flex-col items-center text-center space-y-3 py-2">
+                  <div className="flex flex-col items-center text-center space-y-3 py-1">
                     {qrDataUrl && (
                       <div className="p-3 bg-white border border-slate-200 rounded-xl">
                         <img
@@ -520,15 +688,15 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                       </div>
                     )}
                     <div className="space-y-1">
-                      <p className="text-xs text-slate-500">
-                        Scan with GPay, PhonePe, Paytm, or BHIM
+                      <p className="text-xs text-slate-600 font-medium">
+                        Pay to <span className="text-slate-900 font-semibold">{ownerPaymentConfig?.payeeName}</span> via Google Pay, PhonePe, Paytm, BHIM, or any UPI ID
                       </p>
                       <div className="inline-flex items-center gap-2 text-xs font-mono text-slate-800 bg-slate-100 px-3 py-1.5 rounded-lg">
-                        <span>{merchantUpi.upiId}</span>
+                        <span>{ownerPaymentConfig?.upiId}</span>
                         <button
                           type="button"
-                          onClick={() => void handleCopyUpi()}
-                          title="Copy UPI ID"
+                          onClick={() => void handleCopyOwnerUpi()}
+                          title="Copy Owner UPI ID"
                           className="text-indigo-600 hover:text-indigo-800"
                         >
                           <Copy className="w-3.5 h-3.5" />
@@ -539,23 +707,23 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <a
-                      href={upiUri}
+                      href={gpayUri}
+                      onClick={() => setPaymentApp('Google Pay')}
                       className="py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                     >
                       <Smartphone className="w-3.5 h-3.5" />
-                      <span>Open UPI App</span>
+                      <span>Google Pay</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMerchantUpi({ upiId: '', payeeName: merchantUpi.payeeName });
-                        setUpiDraft('');
-                      }}
-                      className="py-2.5 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap"
+                    <a
+                      href={anyUpiUri}
+                      onClick={() => setPaymentApp('Any UPI App')}
+                      className="py-2.5 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                     >
-                      Change UPI ID
-                    </button>
+                      <Wallet className="w-3.5 h-3.5" />
+                      <span>Any UPI App</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
                   </div>
 
                   <form
@@ -563,8 +731,55 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                     className="pt-4 border-t border-slate-200 space-y-3"
                   >
                     <div>
+                      <span className="block text-xs font-medium text-slate-700 mb-1.5">
+                        Paid Using
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-lg">
+                        <button
+                          type="button"
+                          onClick={() => setPaymentApp('Google Pay')}
+                          className={`py-1.5 px-2.5 rounded-md text-xs font-medium transition-colors ${
+                            paymentApp === 'Google Pay'
+                              ? 'bg-white text-slate-900 shadow-sm font-semibold'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Google Pay
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPaymentApp('Any UPI App')}
+                          className={`py-1.5 px-2.5 rounded-md text-xs font-medium transition-colors ${
+                            paymentApp === 'Any UPI App'
+                              ? 'bg-white text-slate-900 shadow-sm font-semibold'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Any UPI ID / App
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="payer-upi-id" className="block text-xs font-medium text-slate-700 mb-1.5">
+                        Your Paying UPI ID *
+                      </label>
+                      <input
+                        id="payer-upi-id"
+                        type="text"
+                        required
+                        minLength={PAYMENT_LIMITS.UPI_MIN}
+                        maxLength={PAYMENT_LIMITS.UPI_MAX}
+                        value={payerUpiId}
+                        onChange={(e) => setPayerUpiId(e.target.value)}
+                        placeholder="e.g., yourname@okicici or mobile@ybl"
+                        className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                      />
+                    </div>
+
+                    <div>
                       <label htmlFor="payment-ref" className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Enter UPI UTR / Transaction Reference No. *
+                        UPI UTR / Transaction Reference No. *
                       </label>
                       <div className="relative">
                         <CreditCard className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -572,8 +787,8 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                           id="payment-ref"
                           type="text"
                           required
-                          minLength={6}
-                          maxLength={100}
+                          minLength={PAYMENT_LIMITS.UTR_MIN}
+                          maxLength={PAYMENT_LIMITS.UTR_MAX}
                           value={paymentRef}
                           onChange={(e) => setPaymentRef(e.target.value)}
                           placeholder="e.g., 432198765432"
@@ -596,7 +811,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                         className="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg transition-colors inline-flex items-center gap-2"
                       >
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>{submitting ? 'Activating...' : 'Confirm & Activate'}</span>
+                        <span>{submitting ? 'Submitting...' : 'Confirm & Activate'}</span>
                       </button>
                     </div>
                   </form>
@@ -609,4 +824,3 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     </div>
   );
 };
-

@@ -27,6 +27,14 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isOwnerAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'jpenter9050@gmail.com';
+    }
+
+    function isValidUpiVpa(vpa) {
+      return vpa is string && vpa.size() >= 5 && vpa.size() <= 100 && vpa.matches('^[a-zA-Z0-9._\\-]+@[a-zA-Z0-9.\\-]+$');
+    }
+
     // Validation Blueprint for Client Entity
     function isValidClient(data) {
       return data.keys().hasAll([
@@ -107,7 +115,7 @@ service cloud.firestore {
         'planId', 'planLabel', 'priceINR', 'durationDays', 'status', 'trialUsed', 'ownerId', 'expiresAtMs', 'activatedAt', 'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
-        'planId', 'planLabel', 'priceINR', 'durationDays', 'status', 'trialUsed', 'paymentRef', 'ownerId', 'expiresAtMs', 'activatedAt', 'createdAt', 'updatedAt'
+        'planId', 'planLabel', 'priceINR', 'durationDays', 'status', 'trialUsed', 'paymentRef', 'payerUpiId', 'ownerId', 'expiresAtMs', 'activatedAt', 'createdAt', 'updatedAt'
       ])
       && data.planId in ['trial_15d', 'pro_6m', 'pro_1y']
       && data.planLabel is string && data.planLabel.size() >= 1 && data.planLabel.size() <= 80
@@ -116,6 +124,7 @@ service cloud.firestore {
       && data.status in ['active', 'expired']
       && data.trialUsed is bool
       && (!('paymentRef' in data) || (data.paymentRef is string && data.paymentRef.size() <= 100))
+      && (!('payerUpiId' in data) || (data.payerUpiId is string && data.payerUpiId.size() <= 100))
       && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
       && (data.expiresAtMs is int || data.expiresAtMs is float) && data.expiresAtMs > 0
       && data.activatedAt is timestamp
@@ -158,8 +167,88 @@ service cloud.firestore {
         && (!existing().trialUsed || incoming().trialUsed == true)
         && (existing().planId != 'trial_15d' || incoming().planId != 'trial_15d')
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'planId', 'planLabel', 'priceINR', 'durationDays', 'status', 'trialUsed', 'paymentRef', 'activatedAt', 'expiresAtMs', 'updatedAt'
+          'planId', 'planLabel', 'priceINR', 'durationDays', 'status', 'trialUsed', 'paymentRef', 'payerUpiId', 'activatedAt', 'expiresAtMs', 'updatedAt'
         ]);
+
+      allow delete: if false;
+    }
+
+    // Validation Blueprint for OwnerPaymentConfig Entity
+    function isValidPaymentConfig(data) {
+      return data.keys().hasAll(['upiId', 'payeeName', 'updatedBy', 'updatedAt'])
+      && data.keys().hasOnly(['upiId', 'payeeName', 'updatedBy', 'updatedAt'])
+      && isValidUpiVpa(data.upiId)
+      && data.payeeName is string && data.payeeName.size() >= 1 && data.payeeName.size() <= 80
+      && data.updatedBy is string && isValidId(data.updatedBy) && data.updatedBy == request.auth.uid
+      && data.updatedAt is timestamp;
+    }
+
+    // Owner Receiving UPI Configuration (readable by verified users to pay owner, writable only by owner)
+    match /appConfig/{configId} {
+      allow get: if isVerifiedUser()
+        && isValidId(configId)
+        && configId == 'payment';
+
+      allow list: if false;
+
+      allow create, update: if isOwnerAdmin()
+        && isValidId(configId)
+        && configId == 'payment'
+        && isValidPaymentConfig(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // Validation Blueprint for UpiPaymentReceipt Entity
+    function isValidPaymentReceipt(data) {
+      return data.keys().hasAll([
+        'ownerId', 'planId', 'planLabel', 'amountINR', 'payerUpiId', 'ownerUpiId', 'paymentApp', 'utrRef', 'status', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'clientEmail', 'clientName', 'planId', 'planLabel', 'amountINR', 'payerUpiId', 'ownerUpiId', 'paymentApp', 'utrRef', 'status', 'createdAt', 'verifiedAt'
+      ])
+      && data.ownerId is string && isValidId(data.ownerId)
+      && (!('clientEmail' in data) || (data.clientEmail is string && data.clientEmail.size() <= 160))
+      && (!('clientName' in data) || (data.clientName is string && data.clientName.size() <= 120))
+      && data.planId in ['pro_6m', 'pro_1y']
+      && data.planLabel is string && data.planLabel.size() >= 1 && data.planLabel.size() <= 80
+      && (data.amountINR is int || data.amountINR is float) && data.amountINR >= 1 && data.amountINR <= 100000
+      && isValidUpiVpa(data.payerUpiId)
+      && isValidUpiVpa(data.ownerUpiId)
+      && data.paymentApp in ['Google Pay', 'Any UPI App']
+      && data.utrRef is string && data.utrRef.size() >= 6 && data.utrRef.size() <= 100
+      && data.status in ['submitted', 'verified']
+      && data.createdAt is timestamp
+      && (!('verifiedAt' in data) || data.verifiedAt is timestamp);
+    }
+
+    // Client-to-Owner UPI Payment Receipts
+    match /payments/{paymentId} {
+      allow get: if isVerifiedUser()
+        && isValidId(paymentId)
+        && (isOwnerAdmin() || (resource != null && existing().ownerId == request.auth.uid));
+
+      allow list: if isVerifiedUser()
+        && (isOwnerAdmin() || existing().ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(paymentId)
+        && isValidPaymentReceipt(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'submitted'
+        && !('verifiedAt' in incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if isOwnerAdmin()
+        && isValidId(paymentId)
+        && isValidPaymentReceipt(incoming())
+        && existing().status == 'submitted'
+        && incoming().status == 'verified'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().verifiedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verifiedAt']);
 
       allow delete: if false;
     }

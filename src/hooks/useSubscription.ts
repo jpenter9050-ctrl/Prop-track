@@ -1,22 +1,33 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
+  addDoc,
+  collection,
   doc,
+  limit,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
+  updateDoc,
+  where,
 } from 'firebase/firestore';
 import {
   auth,
   db,
   handleFirestoreError,
+  isOwnerAccount,
   OperationType,
 } from '../lib/firebase';
 import {
   BrokerPackageOption,
   BrokerPlanId,
   BrokerSubscription,
+  OwnerPaymentConfig,
+  PAYMENT_LIMITS,
+  UpiPaymentChannel,
+  UpiPaymentReceipt,
 } from '../types/client';
 
 const LOCAL_SUB_KEY = 'proptrack_broker_subscription_v1';
@@ -67,6 +78,12 @@ export const BROKER_PACKAGES: BrokerPackageOption[] = [
   },
 ];
 
+export interface ActivatePackageOptions {
+  utrRef?: string;
+  payerUpiId?: string;
+  paymentApp?: UpiPaymentChannel;
+}
+
 function toMillis(val: unknown, fallback: number): number {
   if (val instanceof Timestamp) return val.toMillis();
   if (typeof val === 'number' && Number.isFinite(val)) return val;
@@ -100,6 +117,8 @@ export function useSubscription() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [subscription, setSubscription] = useState<BrokerSubscription | null>(null);
+  const [ownerPaymentConfig, setOwnerPaymentConfig] = useState<OwnerPaymentConfig | null>(null);
+  const [paymentReceipts, setPaymentReceipts] = useState<UpiPaymentReceipt[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -111,7 +130,9 @@ export function useSubscription() {
   }, []);
 
   const isCloudSynced = Boolean(user && user.emailVerified);
+  const isOwner = isOwnerAccount(user);
 
+  // Sync broker subscription
   useEffect(() => {
     if (!authReady) return;
 
@@ -142,6 +163,7 @@ export function useSubscription() {
             status: expiresAtMs > now ? 'active' : 'expired',
             trialUsed: Boolean(data.trialUsed),
             paymentRef: String(data.paymentRef || ''),
+            payerUpiId: String(data.payerUpiId || ''),
             activatedAtMs: toMillis(data.activatedAt, now),
             expiresAtMs,
           });
@@ -157,23 +179,214 @@ export function useSubscription() {
     return unsubscribe;
   }, [authReady, isCloudSynced, user]);
 
+  // Sync owner's receiving UPI configuration
+  useEffect(() => {
+    if (!authReady) return;
+
+    if (!isCloudSynced || !user) {
+      setOwnerPaymentConfig(null);
+      return;
+    }
+
+    const docPath = 'appConfig/payment';
+    const configRef = doc(db, 'appConfig', 'payment');
+
+    const unsubscribe = onSnapshot(
+      configRef,
+      (docSnap) => {
+        if (!docSnap.exists()) {
+          setOwnerPaymentConfig(null);
+        } else {
+          const data = docSnap.data();
+          setOwnerPaymentConfig({
+            upiId: String(data.upiId || ''),
+            payeeName: String(data.payeeName || 'PropTrack CRM'),
+            updatedBy: String(data.updatedBy || ''),
+            updatedAtMs: toMillis(data.updatedAt, Date.now()),
+          });
+        }
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.GET, docPath);
+      }
+    );
+
+    return unsubscribe;
+  }, [authReady, isCloudSynced, user]);
+
+  // Sync client UPI payment receipts (all receipts for owner, own receipts for clients)
+  useEffect(() => {
+    if (!authReady) return;
+
+    if (!isCloudSynced || !user) {
+      setPaymentReceipts([]);
+      return;
+    }
+
+    const colPath = 'payments';
+    const paymentsQuery = isOwner
+      ? query(collection(db, 'payments'), limit(100))
+      : query(
+          collection(db, 'payments'),
+          where('ownerId', '==', user.uid),
+          limit(50)
+        );
+
+    const unsubscribe = onSnapshot(
+      paymentsQuery,
+      (snapshot) => {
+        const list: UpiPaymentReceipt[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          const now = Date.now();
+          return {
+            id: docSnap.id,
+            ownerId: String(data.ownerId || ''),
+            clientEmail: String(data.clientEmail || ''),
+            clientName: String(data.clientName || ''),
+            planId:
+              data.planId === BrokerPlanId.PRO_1Y
+                ? BrokerPlanId.PRO_1Y
+                : BrokerPlanId.PRO_6M,
+            planLabel: String(data.planLabel || ''),
+            amountINR: Number(data.amountINR) || 0,
+            payerUpiId: String(data.payerUpiId || ''),
+            ownerUpiId: String(data.ownerUpiId || ''),
+            paymentApp:
+              data.paymentApp === 'Google Pay' ? 'Google Pay' : 'Any UPI App',
+            utrRef: String(data.utrRef || ''),
+            status: data.status === 'verified' ? 'verified' : 'submitted',
+            createdAtMs: toMillis(data.createdAt, now),
+            verifiedAtMs: data.verifiedAt
+              ? toMillis(data.verifiedAt, now)
+              : undefined,
+          };
+        });
+        list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+        setPaymentReceipts(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, colPath);
+      }
+    );
+
+    return unsubscribe;
+  }, [authReady, isCloudSynced, isOwner, user]);
+
+  const saveOwnerPaymentConfig = useCallback(
+    async (upiId: string, payeeName: string) => {
+      if (!isCloudSynced || !user || !isOwner) {
+        throw new Error('Only the signed-in owner account can update receiving UPI settings.');
+      }
+      const cleanUpi = upiId.trim().slice(0, PAYMENT_LIMITS.UPI_MAX);
+      const cleanName = (payeeName.trim() || 'PropTrack CRM').slice(
+        0,
+        PAYMENT_LIMITS.PAYEE_NAME_MAX
+      );
+
+      if (
+        cleanUpi.length < PAYMENT_LIMITS.UPI_MIN ||
+        !PAYMENT_LIMITS.UPI_VPA_PATTERN.test(cleanUpi)
+      ) {
+        throw new Error('Enter a valid owner UPI ID (e.g., name@okaxis or mobile@ybl).');
+      }
+
+      const docPath = 'appConfig/payment';
+      try {
+        await setDoc(doc(db, 'appConfig', 'payment'), {
+          upiId: cleanUpi,
+          payeeName: cleanName,
+          updatedBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, docPath);
+      }
+    },
+    [isCloudSynced, isOwner, user]
+  );
+
+  const verifyPaymentReceipt = useCallback(
+    async (paymentId: string) => {
+      if (!isCloudSynced || !user || !isOwner) {
+        throw new Error('Only the owner account can verify client payments.');
+      }
+      const docPath = `payments/${paymentId}`;
+      try {
+        await updateDoc(doc(db, 'payments', paymentId), {
+          status: 'verified',
+          verifiedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, docPath);
+      }
+    },
+    [isCloudSynced, isOwner, user]
+  );
+
   const activatePackage = useCallback(
-    async (pkg: BrokerPackageOption, paymentRef = '') => {
+    async (pkg: BrokerPackageOption, options?: ActivatePackageOptions) => {
       if (pkg.id === BrokerPlanId.TRIAL_15D && subscription?.trialUsed) {
         throw new Error('The 15-day free trial has already been activated on this account.');
       }
 
+      const isPaid = pkg.id !== BrokerPlanId.TRIAL_15D;
+      const cleanUtr = (options?.utrRef || '').trim().slice(0, PAYMENT_LIMITS.UTR_MAX);
+      const cleanPayerUpi = (options?.payerUpiId || '')
+        .trim()
+        .slice(0, PAYMENT_LIMITS.UPI_MAX);
+      const paymentApp: UpiPaymentChannel =
+        options?.paymentApp === 'Google Pay' ? 'Google Pay' : 'Any UPI App';
+
+      if (isPaid) {
+        if (!isCloudSynced || !user) {
+          throw new Error('Sign in with Google first to submit UPI payment and activate your plan.');
+        }
+        if (!ownerPaymentConfig?.upiId) {
+          throw new Error('Owner receiving UPI ID is not configured yet.');
+        }
+        if (
+          cleanPayerUpi.length < PAYMENT_LIMITS.UPI_MIN ||
+          !PAYMENT_LIMITS.UPI_VPA_PATTERN.test(cleanPayerUpi)
+        ) {
+          throw new Error('Enter your valid Google Pay / UPI ID (e.g., yourname@okaxis).');
+        }
+        if (cleanUtr.length < PAYMENT_LIMITS.UTR_MIN) {
+          throw new Error('Enter your UPI UTR / transaction reference number (min 6 characters).');
+        }
+      }
+
       const now = Date.now();
       const baseMs =
-        subscription && subscription.expiresAtMs > now && pkg.id !== BrokerPlanId.TRIAL_15D
+        subscription && subscription.expiresAtMs > now && isPaid
           ? subscription.expiresAtMs
           : now;
       const expiresAtMs = baseMs + pkg.durationDays * 24 * 60 * 60 * 1000;
-      const cleanRef = paymentRef.trim().slice(0, 100);
       const nextTrialUsed =
         Boolean(subscription?.trialUsed) || pkg.id === BrokerPlanId.TRIAL_15D;
+      const cleanPaymentRef = isPaid ? `UPI:${cleanUtr}`.slice(0, PAYMENT_LIMITS.UTR_MAX) : '';
 
       if (isCloudSynced && user) {
+        if (isPaid && ownerPaymentConfig?.upiId) {
+          try {
+            await addDoc(collection(db, 'payments'), {
+              ownerId: user.uid,
+              clientEmail: (user.email || '').slice(0, 160),
+              clientName: (user.displayName || user.email || 'Client').slice(0, 120),
+              planId: pkg.id,
+              planLabel: pkg.name,
+              amountINR: pkg.priceINR,
+              payerUpiId: cleanPayerUpi,
+              ownerUpiId: ownerPaymentConfig.upiId,
+              paymentApp,
+              utrRef: cleanUtr,
+              status: 'submitted',
+              createdAt: serverTimestamp(),
+            });
+          } catch (error) {
+            handleFirestoreError(error, OperationType.CREATE, 'payments');
+          }
+        }
+
         const docPath = `users/${user.uid}/subscription/current`;
         const subRef = doc(db, 'users', user.uid, 'subscription', 'current');
         try {
@@ -184,7 +397,8 @@ export function useSubscription() {
             durationDays: pkg.durationDays,
             status: 'active',
             trialUsed: nextTrialUsed,
-            paymentRef: cleanRef,
+            paymentRef: cleanPaymentRef,
+            payerUpiId: cleanPayerUpi,
             ownerId: user.uid,
             expiresAtMs,
             activatedAt: serverTimestamp(),
@@ -205,7 +419,8 @@ export function useSubscription() {
           durationDays: pkg.durationDays,
           status: 'active',
           trialUsed: nextTrialUsed,
-          paymentRef: cleanRef,
+          paymentRef: cleanPaymentRef,
+          payerUpiId: cleanPayerUpi,
           activatedAtMs: now,
           expiresAtMs,
         };
@@ -213,7 +428,7 @@ export function useSubscription() {
         setSubscription(nextSub);
       }
     },
-    [isCloudSynced, subscription, user]
+    [isCloudSynced, ownerPaymentConfig, subscription, user]
   );
 
   const daysRemaining = subscription
@@ -222,8 +437,13 @@ export function useSubscription() {
 
   return {
     subscription,
+    ownerPaymentConfig,
+    paymentReceipts,
+    isOwner,
     loading,
     daysRemaining,
     activatePackage,
+    saveOwnerPaymentConfig,
+    verifyPaymentReceipt,
   };
 }
