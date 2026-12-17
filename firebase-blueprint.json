@@ -1,0 +1,185 @@
+{
+  "entities": {
+    "Client": {
+      "title": "Client",
+      "description": "A real estate seller (property inventory) or buyer (property demand) managed by a broker.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["seller", "buyer"],
+          "description": "Whether the client has a property to sell/rent out or is looking to buy/rent."
+        },
+        "dealType": {
+          "type": "string",
+          "enum": ["Sell", "Rent", "Buy"],
+          "description": "Transaction type: Sell, Rent, or Buy."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Client full name."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "description": "Client mobile or WhatsApp number."
+        },
+        "propertyType": {
+          "type": "string",
+          "enum": ["Apartment", "Villa", "Plot", "Commercial"],
+          "description": "Category of real estate property."
+        },
+        "config": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional size, BHK, or area configuration."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Property location or preferred area."
+        },
+        "price": {
+          "type": "number",
+          "description": "Asking price (for sellers) or max budget (for buyers) in INR."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Negotiating", "Closed"],
+          "description": "Current pipeline stage of the lead."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Detailed property requirements and broker notes."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the broker who owns this client record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the client record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the client record was last updated."
+        }
+      },
+      "required": [
+        "role",
+        "name",
+        "phone",
+        "propertyType",
+        "location",
+        "price",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BrokerSubscription": {
+      "title": "BrokerSubscription",
+      "description": "Broker package subscription including 15-day free trial and 6-month / 1-year paid plans.",
+      "type": "object",
+      "properties": {
+        "planId": {
+          "type": "string",
+          "enum": ["trial_15d", "pro_6m", "pro_1y"],
+          "description": "Identifier of the broker package."
+        },
+        "planLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Human-readable package title."
+        },
+        "priceINR": {
+          "type": "number",
+          "description": "Package price in INR (0 for trial, 1200 for 6 months, 2200 for 1 year)."
+        },
+        "durationDays": {
+          "type": "number",
+          "description": "Validity duration in days (15, 180, or 365)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "expired"],
+          "description": "Current subscription status."
+        },
+        "trialUsed": {
+          "type": "boolean",
+          "description": "Whether the 15-day free trial has been consumed."
+        },
+        "paymentRef": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional UPI or transaction reference note for paid activation."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the broker who owns this subscription."
+        },
+        "expiresAtMs": {
+          "type": "number",
+          "description": "Epoch milliseconds when the package expires."
+        },
+        "activatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the current plan was activated."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when subscription record was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when subscription record was last updated."
+        }
+      },
+      "required": [
+        "planId",
+        "planLabel",
+        "priceINR",
+        "durationDays",
+        "status",
+        "trialUsed",
+        "ownerId",
+        "expiresAtMs",
+        "activatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/clients/{clientId}": {
+      "schema": {
+        "$ref": "#/entities/Client"
+      },
+      "description": "Private collection of buyer and seller client leads owned by an authenticated broker."
+    },
+    "/users/{userId}/subscription/{subId}": {
+      "schema": {
+        "$ref": "#/entities/BrokerSubscription"
+      },
+      "description": "Private broker package and trial activation record owned by an authenticated broker."
+    }
+  }
+}
