@@ -1,13 +1,17 @@
 import React from 'react';
-import { CheckCircle2, MessageCircle, TrendingUp } from 'lucide-react';
+import { CalendarPlus, CheckCircle2, MessageCircle, TrendingUp } from 'lucide-react';
 import { buildWhatsAppPitchUrl, formatClientPrice } from '../lib/crmUtils';
-import { DealType, SmartMatch } from '../types/client';
+import { ClientRecord, DealType, SmartMatch } from '../types/client';
 
 interface SmartMatchesViewProps {
   matches: SmartMatch[];
+  onScheduleMatchVisit: (buyer: ClientRecord, seller: ClientRecord) => void;
 }
 
-export const SmartMatchesView: React.FC<SmartMatchesViewProps> = ({ matches }) => {
+export const SmartMatchesView: React.FC<SmartMatchesViewProps> = ({
+  matches,
+  onScheduleMatchVisit,
+}) => {
   return (
     <div className="space-y-3">
       {matches.map(({ buyer, seller, isStretch, priceDelta }) => {
@@ -77,15 +81,25 @@ export const SmartMatchesView: React.FC<SmartMatchesViewProps> = ({ matches }) =
                 )}
               </div>
 
-              <a
-                href={buildWhatsAppPitchUrl(buyer, seller)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>{isRent ? 'Pitch Rental to Tenant' : 'Pitch Property to Buyer'}</span>
-              </a>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onScheduleMatchVisit(buyer, seller)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <CalendarPlus className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Remind Visit</span>
+                </button>
+                <a
+                  href={buildWhatsAppPitchUrl(buyer, seller)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{isRent ? 'Pitch Rental to Tenant' : 'Pitch Property to Buyer'}</span>
+                </a>
+              </div>
             </div>
           </article>
         );
@@ -93,3 +107,4 @@ export const SmartMatchesView: React.FC<SmartMatchesViewProps> = ({ matches }) =
     </div>
   );
 };
+

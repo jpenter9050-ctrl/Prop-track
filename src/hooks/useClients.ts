@@ -22,6 +22,7 @@ import {
 } from '../lib/firebase';
 import { SAMPLE_CLIENTS, sanitizeClientPayload } from '../lib/crmUtils';
 import {
+  CLIENT_LIMITS,
   ClientFormValues,
   ClientRecord,
   ClientRole,
@@ -60,14 +61,6 @@ function loadLocalClients(): ClientRecord[] {
   }
 }
 
-function saveLocalClients(clients: ClientRecord[]) {
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(clients));
-  } catch (err) {
-    console.error('Failed to save local clients:', err);
-  }
-}
-
 export function useClients() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -90,8 +83,7 @@ export function useClients() {
 
     if (!isCloudSynced || !user) {
       const local = loadLocalClients();
-      local.sort((a, b) => b.createdAtMs - a.createdAtMs);
-      setClients(local);
+      setClients([]);
       setLocalDraftCount(local.length);
       setLoading(false);
       return;
@@ -154,37 +146,31 @@ export function useClients() {
 
   const createClient = useCallback(
     async (values: ClientFormValues) => {
-      const sanitized = sanitizeClientPayload(values);
-      if (!sanitized.name || !sanitized.phone || !sanitized.location) {
-        throw new Error('Name, phone number, and location are required.');
+      if (!isCloudSynced || !user) {
+        throw new Error('Please sign in with Google before adding a client.');
       }
 
-      if (isCloudSynced && user) {
-        const path = `users/${user.uid}/clients`;
-        try {
-          await addDoc(collection(db, 'users', user.uid, 'clients'), {
-            ...sanitized,
-            ownerId: user.uid,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } catch (error) {
-          handleFirestoreError(error, OperationType.CREATE, path);
-        }
-      } else {
-        const now = Date.now();
-        const next: ClientRecord = {
+      const sanitized = sanitizeClientPayload(values);
+      if (sanitized.name.length < CLIENT_LIMITS.NAME_MIN) {
+        throw new Error('Client name is required.');
+      }
+      if (sanitized.phone.length < CLIENT_LIMITS.PHONE_MIN) {
+        throw new Error('Phone number must be at least 3 characters.');
+      }
+      if (sanitized.location.length < CLIENT_LIMITS.LOCATION_MIN) {
+        throw new Error('Property location is required.');
+      }
+
+      const path = `users/${user.uid}/clients`;
+      try {
+        await addDoc(collection(db, 'users', user.uid, 'clients'), {
           ...sanitized,
-          id: `local_${now}_${Math.random().toString(36).slice(2, 7)}`,
-          createdAtMs: now,
-          updatedAtMs: now,
-        };
-        setClients((prev) => {
-          const updated = [next, ...prev];
-          saveLocalClients(updated);
-          setLocalDraftCount(updated.length);
-          return updated;
+          ownerId: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
         });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
       }
     },
     [isCloudSynced, user]
@@ -192,29 +178,29 @@ export function useClients() {
 
   const updateClient = useCallback(
     async (id: string, values: ClientFormValues) => {
-      const sanitized = sanitizeClientPayload(values);
-      if (!sanitized.name || !sanitized.phone || !sanitized.location) {
-        throw new Error('Name, phone number, and location are required.');
+      if (!isCloudSynced || !user) {
+        throw new Error('Please sign in with Google to update client details.');
       }
 
-      if (isCloudSynced && user) {
-        const path = `users/${user.uid}/clients/${id}`;
-        try {
-          await updateDoc(doc(db, 'users', user.uid, 'clients', id), {
-            ...sanitized,
-            updatedAt: serverTimestamp(),
-          });
-        } catch (error) {
-          handleFirestoreError(error, OperationType.UPDATE, path);
-        }
-      } else {
-        setClients((prev) => {
-          const updated = prev.map((c) =>
-            c.id === id ? { ...c, ...sanitized, updatedAtMs: Date.now() } : c
-          );
-          saveLocalClients(updated);
-          return updated;
+      const sanitized = sanitizeClientPayload(values);
+      if (sanitized.name.length < CLIENT_LIMITS.NAME_MIN) {
+        throw new Error('Client name is required.');
+      }
+      if (sanitized.phone.length < CLIENT_LIMITS.PHONE_MIN) {
+        throw new Error('Phone number must be at least 3 characters.');
+      }
+      if (sanitized.location.length < CLIENT_LIMITS.LOCATION_MIN) {
+        throw new Error('Property location is required.');
+      }
+
+      const path = `users/${user.uid}/clients/${id}`;
+      try {
+        await updateDoc(doc(db, 'users', user.uid, 'clients', id), {
+          ...sanitized,
+          updatedAt: serverTimestamp(),
         });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
       }
     },
     [isCloudSynced, user]
@@ -222,151 +208,103 @@ export function useClients() {
 
   const removeClient = useCallback(
     async (id: string) => {
-      if (isCloudSynced && user) {
-        const path = `users/${user.uid}/clients/${id}`;
-        try {
-          await deleteDoc(doc(db, 'users', user.uid, 'clients', id));
-        } catch (error) {
-          handleFirestoreError(error, OperationType.DELETE, path);
-        }
-      } else {
-        setClients((prev) => {
-          const updated = prev.filter((c) => c.id !== id);
-          saveLocalClients(updated);
-          setLocalDraftCount(updated.length);
-          return updated;
-        });
+      if (!isCloudSynced || !user) {
+        throw new Error('Please sign in with Google to delete a client.');
+      }
+
+      const path = `users/${user.uid}/clients/${id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'clients', id));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
       }
     },
     [isCloudSynced, user]
   );
 
   const seedSampleClients = useCallback(async () => {
-    if (isCloudSynced && user) {
-      const path = `users/${user.uid}/clients`;
-      try {
-        const batch = writeBatch(db);
-        const colRef = collection(db, 'users', user.uid, 'clients');
-        for (const sample of SAMPLE_CLIENTS) {
-          const docRef = doc(colRef);
-          batch.set(docRef, {
-            ...sanitizeClientPayload(sample),
-            ownerId: user.uid,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-        await batch.commit();
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, path);
+    if (!isCloudSynced || !user) {
+      throw new Error('Please sign in with Google to load sample clients.');
+    }
+
+    const path = `users/${user.uid}/clients`;
+    try {
+      const batch = writeBatch(db);
+      const colRef = collection(db, 'users', user.uid, 'clients');
+      for (const sample of SAMPLE_CLIENTS) {
+        const docRef = doc(colRef);
+        batch.set(docRef, {
+          ...sanitizeClientPayload(sample),
+          ownerId: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
       }
-    } else {
-      const now = Date.now();
-      const seeded: ClientRecord[] = SAMPLE_CLIENTS.map((item, idx) => ({
-        ...sanitizeClientPayload(item),
-        id: `sample_${now}_${idx}`,
-        createdAtMs: now - idx * 1000,
-        updatedAtMs: now - idx * 1000,
-      }));
-      setClients((prev) => {
-        const updated = [...seeded, ...prev];
-        saveLocalClients(updated);
-        setLocalDraftCount(updated.length);
-        return updated;
-      });
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
     }
   }, [isCloudSynced, user]);
 
   const restoreClients = useCallback(
     async (records: ClientFormValues[], mode: 'merge' | 'replace'): Promise<number> => {
-      const sanitizedRecords = records.map((r) => sanitizeClientPayload(r));
+      if (!isCloudSynced || !user) {
+        throw new Error('Please sign in with Google to restore client backups.');
+      }
 
-      if (isCloudSynced && user) {
-        const path = `users/${user.uid}/clients`;
-        try {
-          const colRef = collection(db, 'users', user.uid, 'clients');
-          const batch = writeBatch(db);
-          let count = 0;
+      const sanitizedRecords = records
+        .map((r) => sanitizeClientPayload(r))
+        .filter(
+          (r) =>
+            r.name.length >= CLIENT_LIMITS.NAME_MIN &&
+            r.phone.length >= CLIENT_LIMITS.PHONE_MIN &&
+            r.location.length >= CLIENT_LIMITS.LOCATION_MIN
+        );
 
-          if (mode === 'replace') {
-            for (const existing of clients) {
-              batch.delete(doc(colRef, existing.id));
-            }
-            for (const rec of sanitizedRecords) {
+      const path = `users/${user.uid}/clients`;
+      try {
+        const colRef = collection(db, 'users', user.uid, 'clients');
+        const batch = writeBatch(db);
+        let count = 0;
+
+        if (mode === 'replace') {
+          for (const existing of clients) {
+            batch.delete(doc(colRef, existing.id));
+          }
+          for (const rec of sanitizedRecords) {
+            batch.set(doc(colRef), {
+              ...rec,
+              ownerId: user.uid,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+            count++;
+          }
+        } else {
+          const existingKeys = new Set(
+            clients.map(
+              (c) => `${c.name.toLowerCase().trim()}|${c.phone.replace(/\D/g, '')}`
+            )
+          );
+          for (const rec of sanitizedRecords) {
+            const key = `${rec.name.toLowerCase().trim()}|${rec.phone.replace(/\D/g, '')}`;
+            if (!existingKeys.has(key)) {
               batch.set(doc(colRef), {
                 ...rec,
                 ownerId: user.uid,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
               });
+              existingKeys.add(key);
               count++;
             }
-          } else {
-            const existingKeys = new Set(
-              clients.map(
-                (c) => `${c.name.toLowerCase().trim()}|${c.phone.replace(/\D/g, '')}`
-              )
-            );
-            for (const rec of sanitizedRecords) {
-              const key = `${rec.name.toLowerCase().trim()}|${rec.phone.replace(/\D/g, '')}`;
-              if (!existingKeys.has(key)) {
-                batch.set(doc(colRef), {
-                  ...rec,
-                  ownerId: user.uid,
-                  createdAt: serverTimestamp(),
-                  updatedAt: serverTimestamp(),
-                });
-                existingKeys.add(key);
-                count++;
-              }
-            }
           }
-
-          await batch.commit();
-          return count;
-        } catch (error) {
-          handleFirestoreError(error, OperationType.WRITE, path);
-        }
-      } else {
-        const now = Date.now();
-        let added = 0;
-        if (mode === 'replace') {
-          const next = sanitizedRecords.map((rec, idx) => ({
-            ...rec,
-            id: `restored_${now}_${idx}`,
-            createdAtMs: now - idx,
-            updatedAtMs: now,
-          }));
-          setClients(next);
-          saveLocalClients(next);
-          setLocalDraftCount(next.length);
-          return next.length;
         }
 
-        setClients((prev) => {
-          const existingKeys = new Set(
-            prev.map((c) => `${c.name.toLowerCase().trim()}|${c.phone.replace(/\D/g, '')}`)
-          );
-          const toAdd: ClientRecord[] = [];
-          sanitizedRecords.forEach((rec, idx) => {
-            const key = `${rec.name.toLowerCase().trim()}|${rec.phone.replace(/\D/g, '')}`;
-            if (!existingKeys.has(key)) {
-              existingKeys.add(key);
-              toAdd.push({
-                ...rec,
-                id: `restored_${now}_${idx}`,
-                createdAtMs: now - idx,
-                updatedAtMs: now,
-              });
-              added++;
-            }
-          });
-          const updated = [...toAdd, ...prev];
-          saveLocalClients(updated);
-          setLocalDraftCount(updated.length);
-          return updated;
-        });
-        return added;
+        await batch.commit();
+        return count;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, path);
       }
     },
     [clients, isCloudSynced, user]

@@ -1,6 +1,8 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BellRing,
   Building2,
+  CalendarClock,
   CheckCircle2,
   Cloud,
   Copy,
@@ -13,6 +15,8 @@ import {
   LogIn,
   LogOut,
   Menu,
+  MessageCircle,
+  Phone,
   Plus,
   Search,
   ShieldCheck,
@@ -27,11 +31,20 @@ import { ClientTable } from './components/ClientTable';
 import { DeleteModal } from './components/DeleteModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PackagesView } from './components/PackagesView';
+import { ReminderModal } from './components/ReminderModal';
 import { RestoreModal } from './components/RestoreModal';
+import { SiteVisitsView } from './components/SiteVisitsView';
 import { SmartMatchesView } from './components/SmartMatchesView';
 import { useClients } from './hooks/useClients';
+import { useReminders } from './hooks/useReminders';
 import { BROKER_PACKAGES, useSubscription } from './hooks/useSubscription';
-import { computeSmartMatches, sanitizeClientPayload } from './lib/crmUtils';
+import {
+  buildWhatsAppVisitReminderUrl,
+  computeSmartMatches,
+  formatVisitDateTime,
+  getReminderTimingState,
+  sanitizeClientPayload,
+} from './lib/crmUtils';
 import { signInWithGoogle, signOutBroker } from './lib/firebase';
 import {
   ActiveTab,
@@ -41,12 +54,16 @@ import {
   DealType,
   LeadStatus,
   PropertyType,
+  SiteVisitReminder,
   ViewMode,
 } from './types/client';
+
+const VISIT_ALERTS_STORAGE_KEY = 'proptrack_visit_alerts_enabled_v1';
 
 function CRMWorkspace() {
   const {
     user,
+    authReady,
     isCloudSynced,
     clients,
     loading,
@@ -70,6 +87,16 @@ function CRMWorkspace() {
     verifyPaymentReceipt,
   } = useSubscription();
 
+  const {
+    reminders,
+    pendingReminders,
+    loading: remindersLoading,
+    createReminder,
+    rescheduleReminder,
+    updateReminderStatus,
+    removeReminder,
+  } = useReminders();
+
   const [activeTab, setActiveTab] = useState<ActiveTab>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
@@ -81,6 +108,27 @@ function CRMWorkspace() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<ClientRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ClientRecord | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+
+  const [reminderModalOpen, setReminderModalOpen] = useState(false);
+  const [reminderClient, setReminderClient] = useState<ClientRecord | null>(null);
+  const [editingReminder, setEditingReminder] = useState<SiteVisitReminder | null>(null);
+  const [reminderDefaultLocation, setReminderDefaultLocation] = useState('');
+  const [reminderDefaultNote, setReminderDefaultNote] = useState('');
+
+  const [alertsEnabled, setAlertsEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(VISIT_ALERTS_STORAGE_KEY) === '1';
+      return (
+        saved &&
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      );
+    } catch {
+      return false;
+    }
+  });
 
   const [pendingRestore, setPendingRestore] = useState<{
     records: ClientFormValues[];
@@ -90,14 +138,45 @@ function CRMWorkspace() {
   const [toast, setToast] = useState<{ message: string; isError: boolean } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
+  const notifiedIdsRef = useRef<Set<string>>(new Set());
 
-  const showToast = (message: string, isError = false) => {
+  const showToast = useCallback((message: string, isError = false) => {
     setToast({ message, isError });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
     }, 3200);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!alertsEnabled) return;
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+
+    const checkDueReminders = () => {
+      const horizonMs = Date.now() + 60 * 60 * 1000;
+      for (const rem of pendingReminders) {
+        if (rem.visitAtMs <= horizonMs && !notifiedIdsRef.current.has(rem.id)) {
+          notifiedIdsRef.current.add(rem.id);
+          const timing = getReminderTimingState(rem.visitAtMs, rem.status);
+          const prefix =
+            timing === 'overdue' ? 'Overdue Site Visit Contact' : 'Upcoming Site Visit';
+          try {
+            new Notification(`${prefix}: ${rem.clientName}`, {
+              body: `${formatVisitDateTime(rem.visitAtMs)} · ${rem.propertyLocation} (${rem.clientPhone})`,
+              tag: `proptrack-visit-${rem.id}`,
+            });
+          } catch {
+            // Ignore Notification constructor errors in restricted webviews
+          }
+        }
+      }
+    };
+
+    checkDueReminders();
+    const interval = window.setInterval(checkDueReminders, 30000);
+    return () => window.clearInterval(interval);
+  }, [alertsEnabled, pendingReminders]);
 
   const sellersCount = useMemo(
     () => clients.filter((c) => c.role === ClientRole.SELLER).length,
@@ -108,6 +187,21 @@ function CRMWorkspace() {
     [clients]
   );
   const smartMatches = useMemo(() => computeSmartMatches(clients), [clients]);
+
+  const nextRemindersByClientId = useMemo(() => {
+    const map: Record<string, SiteVisitReminder> = {};
+    for (const rem of pendingReminders) {
+      if (!map[rem.clientId]) {
+        map[rem.clientId] = rem;
+      }
+    }
+    return map;
+  }, [pendingReminders]);
+
+  const dueVisitReminders = useMemo(() => {
+    const horizonMs = Date.now() + 24 * 60 * 60 * 1000;
+    return pendingReminders.filter((rem) => rem.visitAtMs <= horizonMs);
+  }, [pendingReminders]);
 
   const filteredClients = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -126,6 +220,10 @@ function CRMWorkspace() {
   }, [activeTab, clients, dealFilter, searchQuery, statusFilter, typeFilter]);
 
   const handleOpenCreate = () => {
+    if (!isCloudSynced || !user) {
+      showToast('Please sign in with Google first to add a client.', true);
+      return;
+    }
     setEditingClient(null);
     setModalOpen(true);
   };
@@ -133,6 +231,90 @@ function CRMWorkspace() {
   const handleOpenEdit = (client: ClientRecord) => {
     setEditingClient(client);
     setModalOpen(true);
+  };
+
+  const handleOpenScheduleReminder = (
+    client: ClientRecord | null,
+    options?: { location?: string; note?: string }
+  ) => {
+    setEditingReminder(null);
+    setReminderClient(client);
+    setReminderDefaultLocation(options?.location || '');
+    setReminderDefaultNote(options?.note || '');
+    setReminderModalOpen(true);
+  };
+
+  const handleOpenRescheduleReminder = (reminder: SiteVisitReminder) => {
+    setEditingReminder(reminder);
+    setReminderClient(null);
+    setReminderDefaultLocation('');
+    setReminderDefaultNote('');
+    setReminderModalOpen(true);
+  };
+
+  const handleScheduleMatchVisit = (buyer: ClientRecord, seller: ClientRecord) => {
+    handleOpenScheduleReminder(buyer, {
+      location: seller.location,
+      note: `Site visit for ${seller.name}'s ${seller.propertyType} (${seller.location})`,
+    });
+  };
+
+  const handleToggleAlerts = async () => {
+    if (alertsEnabled) {
+      setAlertsEnabled(false);
+      try {
+        localStorage.setItem(VISIT_ALERTS_STORAGE_KEY, '0');
+      } catch {
+        // Ignore storage errors
+      }
+      showToast('Browser site visit alerts paused.');
+      return;
+    }
+
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      showToast('Browser notifications are not supported on this device.', true);
+      return;
+    }
+
+    let permission = Notification.permission;
+    if (permission === 'default') {
+      try {
+        permission = await Notification.requestPermission();
+      } catch {
+        permission = 'denied';
+      }
+    }
+
+    if (permission !== 'granted') {
+      showToast('Please allow notifications in your browser settings to receive site visit alerts.', true);
+      return;
+    }
+
+    setAlertsEnabled(true);
+    try {
+      localStorage.setItem(VISIT_ALERTS_STORAGE_KEY, '1');
+    } catch {
+      // Ignore storage errors
+    }
+    showToast('Browser alerts enabled for upcoming site visits.');
+  };
+
+  const handleCompleteReminder = async (id: string) => {
+    try {
+      await updateReminderStatus(id, 'completed');
+      showToast('Site visit contact marked completed.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update reminder.', true);
+    }
+  };
+
+  const handleDeleteReminder = async (id: string) => {
+    try {
+      await removeReminder(id);
+      showToast('Site visit reminder deleted.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not delete reminder.', true);
+    }
   };
 
   const handleDuplicateAsActive = async (client: ClientRecord) => {
@@ -276,18 +458,34 @@ function CRMWorkspace() {
   };
 
   const handleGoogleSignIn = async () => {
+    if (signingIn) return;
+    setSigningIn(true);
     try {
       await signInWithGoogle();
-      showToast('Signed in with Google. Cloud sync enabled.');
+      showToast('Signed in with Google. You can now add and manage clients.');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Google sign-in failed.', true);
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/popup-blocked') {
+        showToast('Pop-up was blocked by your browser. Please allow pop-ups and try again.', true);
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        showToast('Google sign-in was cancelled before completion.', true);
+      } else if (code === 'auth/unauthorized-domain') {
+        showToast('This domain is not authorized for Google Sign-In in Firebase Console.', true);
+      } else {
+        showToast(err instanceof Error ? err.message : 'Google sign-in failed.', true);
+      }
+    } finally {
+      setSigningIn(false);
     }
   };
 
   const handleSignOut = async () => {
     try {
       await signOutBroker();
-      showToast('Signed out. Switched to local mode.');
+      showToast('Signed out. Sign in with Google to add or view your clients.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Sign-out failed.', true);
     }
@@ -321,6 +519,8 @@ function CRMWorkspace() {
       ? 'Buyers (Demand)'
       : activeTab === 'matches'
       ? 'Smart Matches'
+      : activeTab === 'reminders'
+      ? 'Site Visits & Reminders'
       : 'Broker Packages';
 
   const hasActiveFilters =
@@ -358,6 +558,12 @@ function CRMWorkspace() {
       label: 'Smart Matches',
       count: smartMatches.length,
       icon: <Handshake className="w-4 h-4" />,
+    },
+    {
+      id: 'reminders',
+      label: 'Site Visits',
+      count: pendingReminders.length,
+      icon: <CalendarClock className="w-4 h-4" />,
     },
   ];
 
@@ -550,6 +756,176 @@ function CRMWorkspace() {
     </div>
   );
 
+  const toastBanner = toast ? (
+    <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2.5 text-sm font-medium">
+      <CheckCircle2
+        className={`w-4 h-4 ${
+          toast.isError ? 'text-rose-400' : 'text-emerald-400'
+        }`}
+      />
+      <span>{toast.message}</span>
+    </div>
+  ) : null;
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+              <Building2 className="w-4 h-4" />
+            </div>
+            <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
+              PropTrack
+            </span>
+          </div>
+        </header>
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="h-8 w-3/4 bg-slate-200 rounded animate-pulse" />
+              <div className="h-4 w-2/3 bg-slate-200 rounded animate-pulse" />
+              <div className="h-32 bg-white border border-slate-200 rounded-xl animate-pulse" />
+            </div>
+            <div className="lg:col-span-5 h-64 bg-white border border-slate-200 rounded-xl animate-pulse" />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!isCloudSynced || !user) {
+    const isUnverifiedSignedIn = Boolean(user && !user.emailVerified);
+
+    return (
+      <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-8">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+              <Building2 className="w-4 h-4" />
+            </div>
+            <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
+              PropTrack
+            </span>
+          </div>
+
+          <button
+            type="button"
+            disabled={signingIn}
+            onClick={() => void handleGoogleSignIn()}
+            className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+          >
+            <LogIn className="w-4 h-4" />
+            <span>{signingIn ? 'Signing in...' : 'Sign in with Google'}</span>
+          </button>
+        </header>
+
+        <main className="flex-1 flex items-center">
+          <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+            <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
+              <div className="space-y-3">
+                <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">
+                  Sign in to add and manage your property clients
+                </h1>
+                <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
+                  Keep your seller listings, buyer requirements, smart deal pairings, and site visit reminders synced privately under your verified broker account.
+                </p>
+              </div>
+
+              <div className="divide-y divide-slate-200 border-y border-slate-200">
+                <div className="py-3.5">
+                  <p className="text-sm font-semibold text-slate-900">
+                    Sellers &amp; Buyers Portfolio
+                  </p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Add property listings or buyer budgets for Sell, Rent, and Buy deals in seconds.
+                  </p>
+                </div>
+                <div className="py-3.5">
+                  <p className="text-sm font-semibold text-slate-900">
+                    Instant Smart Matches &amp; WhatsApp Sharing
+                  </p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Pair matching buyers and properties automatically and pitch details with one tap.
+                  </p>
+                </div>
+                <div className="py-3.5">
+                  <p className="text-sm font-semibold text-slate-900">
+                    Site Visit Contact Reminders
+                  </p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Never miss a scheduled follow-up call or property visit with due-visit alerts.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 flex">
+              <section className="w-full bg-white rounded-xl border border-slate-200 p-6 sm:p-8 flex flex-col justify-between gap-6">
+                {isUnverifiedSignedIn ? (
+                  <>
+                    <div className="space-y-2">
+                      <h2 className="text-lg font-semibold text-slate-900">
+                        Verify Your Google Email
+                      </h2>
+                      <p className="text-sm text-slate-600 leading-relaxed">
+                        The account <span className="font-medium text-slate-900">{user?.email}</span> does not have a verified email address yet. Switch to a verified Google account to add and manage clients.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      className="w-full py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Switch Google Account</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-2">
+                      <h2 className="text-lg font-semibold text-slate-900">
+                        Broker Sign In
+                      </h2>
+                      <p className="text-sm text-slate-600 leading-relaxed">
+                        Sign in with Google to open your broker dashboard and start adding clients.
+                      </p>
+                    </div>
+
+                    <div className="space-y-4">
+                      <button
+                        type="button"
+                        disabled={signingIn}
+                        onClick={() => void handleGoogleSignIn()}
+                        className="w-full py-3 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                      >
+                        <LogIn className="w-4 h-4" />
+                        <span>{signingIn ? 'Signing in...' : 'Sign in with Google'}</span>
+                      </button>
+
+                      <div className="pt-4 border-t border-slate-100 text-xs text-slate-500 space-y-1.5">
+                        <p>
+                          Includes a 15-day free trial and cloud sync across mobile and desktop.
+                        </p>
+                        {localDraftCount > 0 && (
+                          <p className="text-indigo-700 font-medium font-mono tabular-nums">
+                            {localDraftCount} saved local {localDraftCount === 1 ? 'lead' : 'leads'} ready to sync after login.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </section>
+            </div>
+          </div>
+        </main>
+
+        {toastBanner}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex">
       {/* Desktop Sidebar */}
@@ -589,7 +965,7 @@ function CRMWorkspace() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            {activeTab !== 'matches' && activeTab !== 'packages' && (
+            {activeTab !== 'matches' && activeTab !== 'reminders' && activeTab !== 'packages' && (
               <div className="hidden sm:flex items-center p-1 bg-slate-100 rounded-lg">
                 <button
                   type="button"
@@ -669,8 +1045,84 @@ function CRMWorkspace() {
             </section>
           )}
 
+          {/* Due / Overdue Site Visit Contact Strip */}
+          {dueVisitReminders.length > 0 &&
+            activeTab !== 'reminders' &&
+            activeTab !== 'packages' && (() => {
+              const nextDue = dueVisitReminders[0];
+              const isOverdue =
+                getReminderTimingState(nextDue.visitAtMs, nextDue.status) === 'overdue';
+              return (
+                <section
+                  className={`bg-white rounded-xl border px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                    isOverdue ? 'border-rose-200' : 'border-amber-200'
+                  }`}
+                >
+                  <div className="flex items-start sm:items-center gap-3 min-w-0">
+                    <BellRing
+                      className={`w-4 h-4 shrink-0 mt-0.5 sm:mt-0 ${
+                        isOverdue ? 'text-rose-600' : 'text-amber-600'
+                      }`}
+                    />
+                    <div className="min-w-0 text-xs sm:text-sm text-slate-700">
+                      <span
+                        className={`font-semibold ${
+                          isOverdue ? 'text-rose-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {isOverdue ? 'Overdue Contact:' : 'Site Visit Due:'}
+                      </span>{' '}
+                      <span className="font-semibold text-slate-900">
+                        {nextDue.clientName}
+                      </span>{' '}
+                      <span className="text-slate-300" aria-hidden="true">·</span>{' '}
+                      <span className="font-mono tabular-nums text-slate-800">
+                        {formatVisitDateTime(nextDue.visitAtMs)}
+                      </span>{' '}
+                      <span className="text-slate-300" aria-hidden="true">·</span>{' '}
+                      <span className="text-slate-600">{nextDue.propertyLocation}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <a
+                      href={`tel:${nextDue.clientPhone}`}
+                      className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>Call</span>
+                    </a>
+                    <a
+                      href={buildWhatsAppVisitReminderUrl(nextDue)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>WhatsApp</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => void handleCompleteReminder(nextDue.id)}
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Done</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('reminders')}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap font-mono tabular-nums"
+                    >
+                      View All ({dueVisitReminders.length})
+                    </button>
+                  </div>
+                </section>
+              );
+            })()}
+
           {/* KPI Summary Row */}
-          {activeTab !== 'packages' && (
+          {activeTab !== 'packages' && activeTab !== 'reminders' && (
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
               <div>
@@ -752,7 +1204,7 @@ function CRMWorkspace() {
                 </button>
               </div>
 
-              {activeTab !== 'matches' && activeTab !== 'packages' && (
+              {activeTab !== 'matches' && activeTab !== 'reminders' && activeTab !== 'packages' && (
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 md:max-w-xl">
                   <div className="relative flex-1">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -839,6 +1291,28 @@ function CRMWorkspace() {
                 onVerifyPaymentReceipt={verifyPaymentReceipt}
                 onToast={showToast}
               />
+            ) : activeTab === 'reminders' ? (
+              remindersLoading ? (
+                <div className="space-y-3">
+                  {[1, 2, 3].map((n) => (
+                    <div
+                      key={n}
+                      className="h-28 bg-white rounded-xl border border-slate-200 p-5 animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <SiteVisitsView
+                  reminders={reminders}
+                  hasClients={clients.length > 0}
+                  alertsEnabled={alertsEnabled}
+                  onToggleAlerts={handleToggleAlerts}
+                  onOpenSchedule={() => handleOpenScheduleReminder(clients[0] || null)}
+                  onReschedule={handleOpenRescheduleReminder}
+                  onComplete={handleCompleteReminder}
+                  onDelete={handleDeleteReminder}
+                />
+              )
             ) : loading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[1, 2, 3].map((n) => (
@@ -882,7 +1356,10 @@ function CRMWorkspace() {
                   </div>
                 </div>
               ) : (
-                <SmartMatchesView matches={smartMatches} />
+                <SmartMatchesView
+                  matches={smartMatches}
+                  onScheduleMatchVisit={handleScheduleMatchVisit}
+                />
               )
             ) : filteredClients.length === 0 ? (
               <div className="bg-white rounded-xl border border-dashed border-slate-300 p-10 text-center max-w-lg mx-auto my-6">
@@ -932,8 +1409,10 @@ function CRMWorkspace() {
             ) : viewMode === 'table' ? (
               <ClientTable
                 clients={filteredClients}
+                nextRemindersByClientId={nextRemindersByClientId}
                 onEdit={handleOpenEdit}
                 onDuplicateAsActive={(c) => void handleDuplicateAsActive(c)}
+                onScheduleReminder={(c) => handleOpenScheduleReminder(c)}
                 onDelete={setDeleteTarget}
               />
             ) : (
@@ -942,8 +1421,10 @@ function CRMWorkspace() {
                   <ClientCard
                     key={client.id}
                     client={client}
+                    nextReminder={nextRemindersByClientId[client.id]}
                     onEdit={handleOpenEdit}
                     onDuplicateAsActive={(c) => void handleDuplicateAsActive(c)}
+                    onScheduleReminder={(c) => handleOpenScheduleReminder(c)}
                     onDelete={setDeleteTarget}
                   />
                 ))}
@@ -975,17 +1456,21 @@ function CRMWorkspace() {
         onExecute={handleExecuteRestore}
       />
 
+      <ReminderModal
+        isOpen={reminderModalOpen}
+        clients={clients}
+        preselectedClient={reminderClient}
+        editingReminder={editingReminder}
+        defaultLocation={reminderDefaultLocation}
+        defaultNote={reminderDefaultNote}
+        onClose={() => setReminderModalOpen(false)}
+        onSaveCreate={createReminder}
+        onSaveReschedule={rescheduleReminder}
+        onToast={showToast}
+      />
+
       {/* Toast Notification */}
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2.5 text-sm font-medium">
-          <CheckCircle2
-            className={`w-4 h-4 ${
-              toast.isError ? 'text-rose-400' : 'text-emerald-400'
-            }`}
-          />
-          <span>{toast.message}</span>
-        </div>
-      )}
+      {toastBanner}
     </div>
   );
 }

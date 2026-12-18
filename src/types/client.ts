@@ -59,7 +59,7 @@ export interface SmartMatch {
   priceDelta: number;
 }
 
-export type ActiveTab = 'all' | 'seller' | 'buyer' | 'matches' | 'packages';
+export type ActiveTab = 'all' | 'seller' | 'buyer' | 'matches' | 'reminders' | 'packages';
 export type ViewMode = 'grid' | 'table';
 
 export enum BrokerPlanId {
@@ -144,4 +144,38 @@ export const PAYMENT_LIMITS = {
   AMOUNT_MIN: 1,
   AMOUNT_MAX: 100000,
 } as const;
+
+export type SiteVisitReminderStatus = 'pending' | 'completed' | 'cancelled';
+
+export interface SiteVisitReminder {
+  id: string;
+  clientId: string;
+  clientName: string;
+  clientPhone: string;
+  clientRole: ClientRole;
+  propertyLocation: string;
+  visitAtMs: number;
+  note: string;
+  status: SiteVisitReminderStatus;
+  ownerId?: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface SiteVisitReminderInput {
+  clientId: string;
+  clientName: string;
+  clientPhone: string;
+  clientRole: ClientRole;
+  propertyLocation: string;
+  visitAtMs: number;
+  note: string;
+}
+
+export const REMINDER_LIMITS = {
+  NOTE_MAX: 500,
+  LOCATION_MIN: 1,
+  LOCATION_MAX: 160,
+} as const;
+
 

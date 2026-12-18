@@ -1,5 +1,7 @@
 import React from 'react';
 import {
+  CalendarClock,
+  CalendarPlus,
   CopyPlus,
   Lock,
   MapPin,
@@ -13,20 +15,32 @@ import {
   buildWhatsAppChatUrl,
   buildWhatsAppShareUrl,
   formatClientPrice,
+  formatVisitDateTime,
+  getReminderTimingState,
 } from '../lib/crmUtils';
-import { ClientRecord, ClientRole, DealType, LeadStatus } from '../types/client';
+import {
+  ClientRecord,
+  ClientRole,
+  DealType,
+  LeadStatus,
+  SiteVisitReminder,
+} from '../types/client';
 
 interface ClientCardProps {
   client: ClientRecord;
+  nextReminder?: SiteVisitReminder;
   onEdit: (client: ClientRecord) => void;
   onDuplicateAsActive: (client: ClientRecord) => void;
+  onScheduleReminder: (client: ClientRecord) => void;
   onDelete: (client: ClientRecord) => void;
 }
 
 export const ClientCard: React.FC<ClientCardProps> = ({
   client,
+  nextReminder,
   onEdit,
   onDuplicateAsActive,
+  onScheduleReminder,
   onDelete,
 }) => {
   const isSeller = client.role === ClientRole.SELLER;
@@ -39,6 +53,10 @@ export const ClientCard: React.FC<ClientCardProps> = ({
       : client.status === LeadStatus.NEGOTIATING
       ? 'text-indigo-700'
       : 'text-slate-500';
+
+  const reminderState = nextReminder
+    ? getReminderTimingState(nextReminder.visitAtMs, nextReminder.status)
+    : null;
 
   return (
     <article className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between gap-4 hover:border-slate-300 transition-colors">
@@ -72,6 +90,14 @@ export const ClientCard: React.FC<ClientCardProps> = ({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => onScheduleReminder(client)}
+              title="Schedule site visit reminder"
+              className="w-8 h-8 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 flex items-center justify-center transition-colors"
+            >
+              <CalendarPlus className="w-4 h-4" />
+            </button>
             {isClosed ? (
               <button
                 type="button"
@@ -131,6 +157,35 @@ export const ClientCard: React.FC<ClientCardProps> = ({
           <p className="text-xs text-slate-400 italic">No property notes added</p>
         )}
 
+        {nextReminder && (
+          <div className="flex items-center gap-1.5 text-xs">
+            <CalendarClock
+              className={`w-3.5 h-3.5 shrink-0 ${
+                reminderState === 'overdue'
+                  ? 'text-rose-600'
+                  : reminderState === 'due_soon'
+                  ? 'text-amber-600'
+                  : 'text-indigo-600'
+              }`}
+            />
+            <span
+              className={`font-medium ${
+                reminderState === 'overdue'
+                  ? 'text-rose-700'
+                  : reminderState === 'due_soon'
+                  ? 'text-amber-700'
+                  : 'text-indigo-700'
+              }`}
+            >
+              {reminderState === 'overdue' ? 'Visit Overdue' : 'Site Visit'}
+            </span>
+            <span className="text-slate-300" aria-hidden="true">·</span>
+            <span className="font-mono tabular-nums text-slate-700">
+              {formatVisitDateTime(nextReminder.visitAtMs)}
+            </span>
+          </div>
+        )}
+
         {isClosed && (
           <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
             <Lock className="w-3 h-3" />
@@ -169,3 +224,4 @@ export const ClientCard: React.FC<ClientCardProps> = ({
     </article>
   );
 };
+

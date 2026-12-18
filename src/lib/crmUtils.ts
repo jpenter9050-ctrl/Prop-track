@@ -180,6 +180,39 @@ export function buildWhatsAppPitchUrl(buyer: ClientRecord, seller: ClientRecord)
   return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
 }
 
+export function formatVisitDateTime(visitAtMs: number): string {
+  return new Date(visitAtMs).toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+export function getReminderTimingState(
+  visitAtMs: number,
+  status: 'pending' | 'completed' | 'cancelled',
+  nowMs = Date.now()
+): 'completed' | 'cancelled' | 'overdue' | 'due_soon' | 'upcoming' {
+  if (status === 'completed') return 'completed';
+  if (status === 'cancelled') return 'cancelled';
+  if (visitAtMs <= nowMs) return 'overdue';
+  if (visitAtMs - nowMs <= 24 * 60 * 60 * 1000) return 'due_soon';
+  return 'upcoming';
+}
+
+export function buildWhatsAppVisitReminderUrl(reminder: {
+  clientName: string;
+  clientPhone: string;
+  propertyLocation: string;
+  visitAtMs: number;
+}): string {
+  const waPhone = normalizeWhatsAppPhone(reminder.clientPhone);
+  const when = formatVisitDateTime(reminder.visitAtMs);
+  const text = `Hello ${reminder.clientName}, this is a quick reminder for our property site visit at ${reminder.propertyLocation} scheduled for ${when}. Please let me know if you are on track or need any directions.`;
+  return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
+}
+
 export function parseVCFContact(text: string): { name?: string; phone?: string } {
   const nameMatch = text.match(/FN:(.*)/i);
   const telMatch = text.match(/TEL[^:]*:(.*)/i);

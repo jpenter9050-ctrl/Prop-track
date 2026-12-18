@@ -109,6 +109,78 @@ service cloud.firestore {
         && existing().ownerId == request.auth.uid;
     }
 
+    // Validation Blueprint for SiteVisitReminder Entity
+    function isValidReminder(data) {
+      return data.keys().hasAll([
+        'clientId', 'clientName', 'clientPhone', 'clientRole', 'propertyLocation', 'visitAtMs', 'status', 'ownerId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'clientId', 'clientName', 'clientPhone', 'clientRole', 'propertyLocation', 'visitAtMs', 'note', 'status', 'ownerId', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.clientId)
+      && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120
+      && data.clientPhone is string && data.clientPhone.size() >= 3 && data.clientPhone.size() <= 32
+      && data.clientRole in ['seller', 'buyer']
+      && data.propertyLocation is string && data.propertyLocation.size() >= 1 && data.propertyLocation.size() <= 160
+      && (data.visitAtMs is int || data.visitAtMs is float) && data.visitAtMs > 0
+      && (!('note' in data) || (data.note is string && data.note.size() <= 500))
+      && data.status in ['pending', 'completed', 'cancelled']
+      && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isEditReminderAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'visitAtMs', 'note', 'propertyLocation', 'updatedAt'
+      ]);
+    }
+
+    function isReminderStatusAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+    }
+
+    // Broker's Private Site Visit Reminders
+    match /users/{userId}/reminders/{reminderId} {
+      allow get: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(reminderId)
+        && request.auth.uid == userId
+        && (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(reminderId)
+        && request.auth.uid == userId
+        && isValidReminder(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(reminderId)
+        && request.auth.uid == userId
+        && isValidReminder(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status == 'pending'
+        && (isEditReminderAction() || isReminderStatusAction());
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(reminderId)
+        && request.auth.uid == userId
+        && existing().ownerId == request.auth.uid;
+    }
+
     // Validation Blueprint for BrokerSubscription Entity
     function isValidSubscription(data) {
       return data.keys().hasAll([

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  CalendarPlus,
   CopyPlus,
   MessageCircle,
   Pencil,
@@ -11,20 +12,32 @@ import {
   buildWhatsAppChatUrl,
   buildWhatsAppShareUrl,
   formatClientPrice,
+  formatVisitDateTime,
+  getReminderTimingState,
 } from '../lib/crmUtils';
-import { ClientRecord, ClientRole, DealType, LeadStatus } from '../types/client';
+import {
+  ClientRecord,
+  ClientRole,
+  DealType,
+  LeadStatus,
+  SiteVisitReminder,
+} from '../types/client';
 
 interface ClientTableProps {
   clients: ClientRecord[];
+  nextRemindersByClientId: Record<string, SiteVisitReminder>;
   onEdit: (client: ClientRecord) => void;
   onDuplicateAsActive: (client: ClientRecord) => void;
+  onScheduleReminder: (client: ClientRecord) => void;
   onDelete: (client: ClientRecord) => void;
 }
 
 export const ClientTable: React.FC<ClientTableProps> = ({
   clients,
+  nextRemindersByClientId,
   onEdit,
   onDuplicateAsActive,
+  onScheduleReminder,
   onDelete,
 }) => {
   return (
@@ -39,7 +52,7 @@ export const ClientTable: React.FC<ClientTableProps> = ({
               <th className="py-3 px-4">Property</th>
               <th className="py-3 px-4">Location</th>
               <th className="py-3 px-4 text-right">Price / Budget</th>
-              <th className="py-3 px-4">Status</th>
+              <th className="py-3 px-4">Status / Visit</th>
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
@@ -47,6 +60,10 @@ export const ClientTable: React.FC<ClientTableProps> = ({
             {clients.map((client) => {
               const isSeller = client.role === ClientRole.SELLER;
               const isClosed = client.status === LeadStatus.CLOSED;
+              const nextRem = nextRemindersByClientId[client.id];
+              const remState = nextRem
+                ? getReminderTimingState(nextRem.visitAtMs, nextRem.status)
+                : null;
 
               return (
                 <tr
@@ -90,7 +107,7 @@ export const ClientTable: React.FC<ClientTableProps> = ({
                     </span>
                   </td>
                   <td className="py-3 px-4 whitespace-nowrap">
-                    <span
+                    <p
                       className={`text-xs font-medium ${
                         client.status === LeadStatus.ACTIVE
                           ? 'text-amber-700'
@@ -100,7 +117,20 @@ export const ClientTable: React.FC<ClientTableProps> = ({
                       }`}
                     >
                       {client.status}
-                    </span>
+                    </p>
+                    {nextRem && (
+                      <p
+                        className={`text-[11px] font-mono tabular-nums mt-0.5 ${
+                          remState === 'overdue'
+                            ? 'text-rose-700'
+                            : remState === 'due_soon'
+                            ? 'text-amber-700'
+                            : 'text-indigo-700'
+                        }`}
+                      >
+                        {formatVisitDateTime(nextRem.visitAtMs)}
+                      </p>
+                    )}
                   </td>
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
@@ -129,6 +159,14 @@ export const ClientTable: React.FC<ClientTableProps> = ({
                       >
                         <Share2 className="w-3.5 h-3.5" />
                       </a>
+                      <button
+                        type="button"
+                        onClick={() => onScheduleReminder(client)}
+                        title="Schedule site visit reminder"
+                        className="w-8 h-8 rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 inline-flex items-center justify-center transition-colors"
+                      >
+                        <CalendarPlus className="w-3.5 h-3.5" />
+                      </button>
                       {isClosed ? (
                         <button
                           type="button"
@@ -167,3 +205,4 @@ export const ClientTable: React.FC<ClientTableProps> = ({
     </div>
   );
 };
+
