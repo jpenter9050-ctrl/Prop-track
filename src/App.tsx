@@ -769,10 +769,10 @@ function CRMWorkspace() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col">
-        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50 flex flex-col overflow-x-clip">
+        <header className="h-14 sm:h-16 bg-white border-b border-slate-200 px-3 sm:px-8 flex items-center justify-between">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
               <Building2 className="w-4 h-4" />
             </div>
             <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
@@ -780,8 +780,8 @@ function CRMWorkspace() {
             </span>
           </div>
         </header>
-        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
             <div className="lg:col-span-7 space-y-4">
               <div className="h-8 w-3/4 bg-slate-200 rounded animate-pulse" />
               <div className="h-4 w-2/3 bg-slate-200 rounded animate-pulse" />
@@ -798,10 +798,10 @@ function CRMWorkspace() {
     const isUnverifiedSignedIn = Boolean(user && !user.emailVerified);
 
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-8">
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col overflow-x-clip">
+        <header className="h-14 sm:h-16 bg-white border-b border-slate-200 px-3 sm:px-8 flex items-center justify-between gap-3 sm:gap-8">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
               <Building2 className="w-4 h-4" />
             </div>
             <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
@@ -813,18 +813,18 @@ function CRMWorkspace() {
             type="button"
             disabled={signingIn}
             onClick={() => void handleGoogleSignIn()}
-            className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+            className="px-3 sm:px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 sm:gap-2 transition-colors whitespace-nowrap shrink-0"
           >
-            <LogIn className="w-4 h-4" />
+            <LogIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span>{signingIn ? 'Signing in...' : 'Sign in with Google'}</span>
           </button>
         </header>
 
         <main className="flex-1 flex items-center">
-          <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-            <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
-              <div className="space-y-3">
-                <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">
+          <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-stretch">
+            <div className="lg:col-span-7 flex flex-col justify-center space-y-5 sm:space-y-6">
+              <div className="space-y-2.5 sm:space-y-3">
+                <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">
                   Sign in to add and manage your property clients
                 </h1>
                 <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
@@ -927,7 +927,7 @@ function CRMWorkspace() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex overflow-x-clip">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
@@ -947,24 +947,31 @@ function CRMWorkspace() {
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 h-14 sm:h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden w-9 h-9 rounded-lg border border-slate-200 text-slate-700 flex items-center justify-center"
+              className="lg:hidden w-9 h-9 rounded-lg border border-slate-200 text-slate-700 flex items-center justify-center shrink-0"
               aria-label="Open navigation"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-400 hidden sm:inline">PropTrack</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="lg:hidden w-7 h-7 rounded-md bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <Building2 className="w-3.5 h-3.5" />
+              </div>
+              <span className="font-bold tracking-tight text-slate-900 text-base lg:text-sm lg:font-medium lg:text-slate-400 whitespace-nowrap shrink-0">
+                PropTrack
+              </span>
               <span className="text-slate-300 hidden sm:inline">/</span>
-              <h1 className="font-semibold text-slate-900 truncate">{activeTabTitle}</h1>
+              <h1 className="hidden sm:block text-sm font-semibold text-slate-900 truncate">
+                {activeTabTitle}
+              </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {activeTab !== 'matches' && activeTab !== 'reminders' && activeTab !== 'packages' && (
               <div className="hidden sm:flex items-center p-1 bg-slate-100 rounded-lg">
                 <button
@@ -997,7 +1004,7 @@ function CRMWorkspace() {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+              className="px-3 sm:px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 sm:gap-2 transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>Add Client</span>
@@ -1005,7 +1012,7 @@ function CRMWorkspace() {
           </div>
         </header>
 
-        <main className="flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <main className="flex-1 max-w-[1320px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
           {activeTab !== 'packages' &&
             (!subscription || subscription.status !== 'active') && (
             <section className="bg-white rounded-xl border border-indigo-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

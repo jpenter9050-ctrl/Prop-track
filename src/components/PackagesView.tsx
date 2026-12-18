@@ -468,13 +468,13 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                       setPayerUpiId('');
                       setPaymentApp('Google Pay');
                     }}
-                    className={`w-full py-2.5 px-4 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap inline-flex items-center justify-center gap-2 ${
+                    className={`w-full py-2.5 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap inline-flex items-center justify-center gap-2 ${
                       isBestValue
                         ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
                         : 'bg-slate-900 hover:bg-slate-800 text-white'
                     }`}
                   >
-                    <QrCode className="w-4 h-4" />
+                    <QrCode className="w-4 h-4 shrink-0" />
                     <span>
                       {isCurrent
                         ? `Renew via Google Pay / UPI (₹${pkg.priceINR.toLocaleString('en-IN')}/-)`
