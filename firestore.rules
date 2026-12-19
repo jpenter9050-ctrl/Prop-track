@@ -181,6 +181,55 @@ service cloud.firestore {
         && existing().ownerId == request.auth.uid;
     }
 
+    // Validation Blueprint for BrokerWhatsappSettings Entity
+    function isValidBrokerWhatsappSettings(data) {
+      return data.keys().hasAll([
+        'brokerWhatsapp', 'autoPromptBrokerWhatsapp', 'ownerId', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'brokerWhatsapp', 'autoPromptBrokerWhatsapp', 'ownerId', 'updatedAt'
+      ])
+      && data.brokerWhatsapp is string && data.brokerWhatsapp.size() >= 7 && data.brokerWhatsapp.size() <= 32
+      && data.autoPromptBrokerWhatsapp is bool
+      && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+      && data.updatedAt is timestamp;
+    }
+
+    // Broker's Private WhatsApp Reminder Settings
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(settingId)
+        && settingId == 'whatsapp'
+        && request.auth.uid == userId
+        && (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(settingId)
+        && settingId == 'whatsapp'
+        && request.auth.uid == userId
+        && isValidBrokerWhatsappSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(settingId)
+        && settingId == 'whatsapp'
+        && request.auth.uid == userId
+        && isValidBrokerWhatsappSettings(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'brokerWhatsapp', 'autoPromptBrokerWhatsapp', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
     // Validation Blueprint for BrokerSubscription Entity
     function isValidSubscription(data) {
       return data.keys().hasAll([

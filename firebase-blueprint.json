@@ -375,6 +375,41 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "BrokerWhatsappSettings": {
+      "title": "BrokerWhatsappSettings",
+      "description": "Broker personal WhatsApp number and reminder preference for receiving site visit alerts.",
+      "type": "object",
+      "properties": {
+        "brokerWhatsapp": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 32,
+          "description": "Broker mobile number registered with WhatsApp."
+        },
+        "autoPromptBrokerWhatsapp": {
+          "type": "boolean",
+          "description": "Whether to show the one-tap Send to My WhatsApp prompt after saving a reminder."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the broker who owns this settings document."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were last updated."
+        }
+      },
+      "required": [
+        "brokerWhatsapp",
+        "autoPromptBrokerWhatsapp",
+        "ownerId",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -395,6 +430,12 @@
         "$ref": "#/entities/SiteVisitReminder"
       },
       "description": "Private collection of site visit contact reminders owned by an authenticated broker."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/BrokerWhatsappSettings"
+      },
+      "description": "Private broker settings including WhatsApp number for site visit reminders."
     },
     "/appConfig/{configId}": {
       "schema": {

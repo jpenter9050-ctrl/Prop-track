@@ -178,4 +178,14 @@ export const REMINDER_LIMITS = {
   LOCATION_MAX: 160,
 } as const;
 
+export interface BrokerWhatsappSettings {
+  brokerWhatsapp: string;
+  autoPromptBrokerWhatsapp: boolean;
+  ownerId?: string;
+  updatedAtMs?: number;
+}
 
+export const BROKER_WHATSAPP_LIMITS = {
+  PHONE_MIN: 7,
+  PHONE_MAX: 32,
+} as const;

@@ -213,6 +213,84 @@ export function buildWhatsAppVisitReminderUrl(reminder: {
   return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
 }
 
+export function buildBrokerWhatsAppReminderUrl(
+  brokerPhone: string,
+  reminder: {
+    clientName: string;
+    clientPhone: string;
+    clientRole: ClientRole;
+    propertyLocation: string;
+    visitAtMs: number;
+    note?: string;
+  }
+): string {
+  const waPhone = normalizeWhatsAppPhone(brokerPhone);
+  const when = formatVisitDateTime(reminder.visitAtMs);
+  const roleLabel = reminder.clientRole === ClientRole.SELLER ? 'Seller' : 'Buyer';
+  const lines = [
+    '*SITE VISIT REMINDER (BROKER)*',
+    `• *When:* ${when}`,
+    `• *Client:* ${reminder.clientName} (${roleLabel})`,
+    `• *Phone:* ${reminder.clientPhone}`,
+    `• *Location:* ${reminder.propertyLocation}`,
+    reminder.note ? `• *Note:* ${reminder.note}` : '',
+    '\n_Saved from PropTrack CRM_',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return waPhone
+    ? `https://wa.me/${waPhone}?text=${encodeURIComponent(lines)}`
+    : `https://api.whatsapp.com/send?text=${encodeURIComponent(lines)}`;
+}
+
+export function buildBrokerWhatsAppDigestUrl(
+  brokerPhone: string,
+  reminders: Array<{
+    clientName: string;
+    clientPhone: string;
+    clientRole: ClientRole;
+    propertyLocation: string;
+    visitAtMs: number;
+    note?: string;
+    status: 'pending' | 'completed' | 'cancelled';
+  }>
+): string {
+  const waPhone = normalizeWhatsAppPhone(brokerPhone);
+  const pending = [...reminders]
+    .filter((r) => r.status === 'pending')
+    .sort((a, b) => a.visitAtMs - b.visitAtMs);
+
+  const nowMs = Date.now();
+  const header = `*SITE VISIT SCHEDULE (${pending.length} PENDING)*`;
+  const body =
+    pending.length === 0
+      ? 'No pending site visits right now.'
+      : pending
+          .slice(0, 15)
+          .map((r, idx) => {
+            const state = getReminderTimingState(r.visitAtMs, r.status, nowMs);
+            const tag =
+              state === 'overdue'
+                ? '[OVERDUE]'
+                : state === 'due_soon'
+                ? '[DUE 24H]'
+                : '[UPCOMING]';
+            const roleLabel = r.clientRole === ClientRole.SELLER ? 'Seller' : 'Buyer';
+            const noteLine = r.note ? `\n   Note: ${r.note}` : '';
+            return `${idx + 1}. ${tag} ${formatVisitDateTime(r.visitAtMs)}\n   ${r.clientName} (${roleLabel}) · ${r.clientPhone}\n   ${r.propertyLocation}${noteLine}`;
+          })
+          .join('\n\n');
+
+  const suffix =
+    pending.length > 15 ? `\n\n_+${pending.length - 15} more visits in PropTrack CRM_` : '';
+  const text = `${header}\n\n${body}${suffix}\n\n_Sent via PropTrack CRM_`;
+
+  return waPhone
+    ? `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`
+    : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+}
+
 export function parseVCFContact(text: string): { name?: string; phone?: string } {
   const nameMatch = text.match(/FN:(.*)/i);
   const telMatch = text.match(/TEL[^:]*:(.*)/i);

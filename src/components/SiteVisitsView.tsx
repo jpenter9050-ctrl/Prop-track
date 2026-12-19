@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   BellOff,
@@ -9,24 +9,36 @@ import {
   MessageCircle,
   Pencil,
   Phone,
+  Send,
   Trash2,
 } from 'lucide-react';
 import {
+  buildBrokerWhatsAppDigestUrl,
+  buildBrokerWhatsAppReminderUrl,
   buildWhatsAppVisitReminderUrl,
   formatVisitDateTime,
   getReminderTimingState,
 } from '../lib/crmUtils';
-import { ClientRole, SiteVisitReminder } from '../types/client';
+import {
+  BROKER_WHATSAPP_LIMITS,
+  ClientRole,
+  SiteVisitReminder,
+} from '../types/client';
 
 interface SiteVisitsViewProps {
   reminders: SiteVisitReminder[];
   hasClients: boolean;
   alertsEnabled: boolean;
+  brokerWhatsapp: string;
+  autoPromptBrokerWhatsapp: boolean;
+  settingsSaving: boolean;
+  onSaveBrokerWhatsapp: (phone: string, autoPrompt: boolean) => Promise<void>;
   onToggleAlerts: () => Promise<void>;
   onOpenSchedule: () => void;
   onReschedule: (reminder: SiteVisitReminder) => void;
   onComplete: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onToast: (message: string, isError?: boolean) => void;
 }
 
 type ReminderFilter = 'pending' | 'completed' | 'all';
@@ -35,14 +47,29 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
   reminders,
   hasClients,
   alertsEnabled,
+  brokerWhatsapp,
+  autoPromptBrokerWhatsapp,
+  settingsSaving,
+  onSaveBrokerWhatsapp,
   onToggleAlerts,
   onOpenSchedule,
   onReschedule,
   onComplete,
   onDelete,
+  onToast,
 }) => {
   const [filter, setFilter] = useState<ReminderFilter>('pending');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editingPhone, setEditingPhone] = useState(!brokerWhatsapp);
+  const [phoneInput, setPhoneInput] = useState(brokerWhatsapp);
+  const phoneInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setPhoneInput(brokerWhatsapp);
+    if (!brokerWhatsapp) {
+      setEditingPhone(true);
+    }
+  }, [brokerWhatsapp]);
 
   const nowMs = Date.now();
 
@@ -62,15 +89,20 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
     return { overdue, dueSoon, upcoming, completed };
   }, [nowMs, reminders]);
 
+  const pendingReminders = useMemo(
+    () => reminders.filter((r) => r.status === 'pending'),
+    [reminders]
+  );
+
   const filteredReminders = useMemo(() => {
     if (filter === 'pending') {
-      return reminders.filter((r) => r.status === 'pending');
+      return pendingReminders;
     }
     if (filter === 'completed') {
       return reminders.filter((r) => r.status === 'completed');
     }
     return reminders;
-  }, [filter, reminders]);
+  }, [filter, pendingReminders, reminders]);
 
   const handleComplete = async (id: string) => {
     if (busyId) return;
@@ -92,6 +124,48 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
     }
   };
 
+  const handleSavePhoneSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await onSaveBrokerWhatsapp(phoneInput, autoPromptBrokerWhatsapp);
+      setEditingPhone(false);
+      onToast('Your WhatsApp number is saved for site visit reminders.');
+    } catch (err) {
+      onToast(
+        err instanceof Error ? err.message : 'Could not save WhatsApp number.',
+        true
+      );
+    }
+  };
+
+  const handleToggleAutoPrompt = async () => {
+    if (!brokerWhatsapp) {
+      setEditingPhone(true);
+      phoneInputRef.current?.focus();
+      onToast('Save your WhatsApp number first to enable reminders.', true);
+      return;
+    }
+    try {
+      await onSaveBrokerWhatsapp(brokerWhatsapp, !autoPromptBrokerWhatsapp);
+      onToast(
+        !autoPromptBrokerWhatsapp
+          ? 'WhatsApp reminder prompt enabled after saving visits.'
+          : 'WhatsApp reminder prompt turned off.'
+      );
+    } catch (err) {
+      onToast(
+        err instanceof Error ? err.message : 'Could not update preference.',
+        true
+      );
+    }
+  };
+
+  const focusBrokerWhatsappSetup = () => {
+    setEditingPhone(true);
+    window.setTimeout(() => phoneInputRef.current?.focus(), 0);
+    onToast('Enter and save your WhatsApp number above to receive reminders.');
+  };
+
   return (
     <div className="space-y-5">
       {/* Header & Controls */}
@@ -101,7 +175,7 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
             Site Visit Follow-Up Reminders
           </h2>
           <p className="text-xs text-slate-600">
-            Track scheduled site visits and contact clients via call or WhatsApp before each appointment.
+            Track scheduled site visits, receive reminders on your WhatsApp, and contact clients before each appointment.
           </p>
         </div>
 
@@ -156,6 +230,100 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
             <span>Schedule Site Visit</span>
           </button>
         </div>
+      </section>
+
+      {/* Broker WhatsApp Reminder Delivery Bar */}
+      <section className="bg-white rounded-xl border border-emerald-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <MessageCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+            <h3 className="text-sm font-semibold text-slate-900">
+              Broker WhatsApp Reminders
+            </h3>
+            {brokerWhatsapp && !editingPhone && (
+              <span className="text-xs font-mono tabular-nums text-emerald-700 font-semibold">
+                {brokerWhatsapp}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-600">
+            Save your WhatsApp number to send site visit reminders and your pending visit schedule straight to your own WhatsApp in one tap.
+          </p>
+        </div>
+
+        {editingPhone || !brokerWhatsapp ? (
+          <form
+            onSubmit={(e) => void handleSavePhoneSubmit(e)}
+            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0"
+          >
+            <input
+              ref={phoneInputRef}
+              type="tel"
+              required
+              minLength={BROKER_WHATSAPP_LIMITS.PHONE_MIN}
+              maxLength={BROKER_WHATSAPP_LIMITS.PHONE_MAX}
+              value={phoneInput}
+              onChange={(e) => setPhoneInput(e.target.value)}
+              placeholder="e.g., +91 98765 43210"
+              aria-label="Broker WhatsApp number"
+              className="px-3.5 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 sm:w-52"
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                disabled={settingsSaving}
+                className="flex-1 sm:flex-none px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+              >
+                {settingsSaving ? 'Saving...' : 'Save WhatsApp'}
+              </button>
+              {brokerWhatsapp && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhoneInput(brokerWhatsapp);
+                    setEditingPhone(false);
+                  }}
+                  className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={settingsSaving}
+              onClick={() => void handleToggleAutoPrompt()}
+              className={`px-3 py-2 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                autoPromptBrokerWhatsapp
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {autoPromptBrokerWhatsapp ? 'Prompt on Save: On' : 'Prompt on Save: Off'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingPhone(true)}
+              className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap"
+            >
+              Edit Number
+            </button>
+            {pendingReminders.length > 0 && (
+              <a
+                href={buildBrokerWhatsAppDigestUrl(brokerWhatsapp, pendingReminders)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Send Schedule ({pendingReminders.length}) to My WhatsApp</span>
+              </a>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Reminder Timing Summary */}
@@ -294,6 +462,26 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                     <Phone className="w-3.5 h-3.5 text-indigo-600" />
                     <span>Call</span>
                   </a>
+                  {brokerWhatsapp ? (
+                    <a
+                      href={buildBrokerWhatsAppReminderUrl(brokerWhatsapp, reminder)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>My WhatsApp</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={focusBrokerWhatsappSetup}
+                      className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>My WhatsApp</span>
+                    </button>
+                  )}
                   <a
                     href={buildWhatsAppVisitReminderUrl(reminder)}
                     target="_blank"
@@ -301,7 +489,7 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                     className="px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
-                    <span>WhatsApp Remind</span>
+                    <span>Client WA</span>
                   </a>
 
                   {isPending && (

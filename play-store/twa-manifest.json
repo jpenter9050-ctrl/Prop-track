@@ -1,0 +1,46 @@
+{
+  "packageId": "com.proptrack.crm",
+  "host": "ais-pre-qsnws6wodkduqyyortxkmh-1028192376851.asia-east1.run.app",
+  "name": "PropTrack — Real Estate Broker CRM",
+  "launcherName": "PropTrack",
+  "display": "standalone",
+  "themeColor": "#4F46E5",
+  "themeColorDark": "#312E81",
+  "navigationColor": "#FFFFFF",
+  "navigationColorDark": "#0F172A",
+  "navigationDividerColor": "#E2E8F0",
+  "backgroundColor": "#F8FAFC",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://ais-pre-qsnws6wodkduqyyortxkmh-1028192376851.asia-east1.run.app/pwa-512x512.png",
+  "maskableIconUrl": "https://ais-pre-qsnws6wodkduqyyortxkmh-1028192376851.asia-east1.run.app/pwa-maskable-512x512.png",
+  "monochromeIconUrl": "https://ais-pre-qsnws6wodkduqyyortxkmh-1028192376851.asia-east1.run.app/pwa-512x512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "proptrack"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://ais-pre-qsnws6wodkduqyyortxkmh-1028192376851.asia-east1.run.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": {
+      "enabled": false
+    },
+    "playBilling": {
+      "enabled": false
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://ais-pre-qsnws6wodkduqyyortxkmh-1028192376851.asia-east1.run.app/",
+  "minSdkVersion": 21,
+  "orientation": "portrait"
+}

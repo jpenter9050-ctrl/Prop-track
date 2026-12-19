@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarClock, Check, MapPin, X } from 'lucide-react';
+import { CalendarClock, Check, MapPin, MessageCircle, Send, X } from 'lucide-react';
+import {
+  buildBrokerWhatsAppReminderUrl,
+  buildWhatsAppVisitReminderUrl,
+  formatVisitDateTime,
+} from '../lib/crmUtils';
 import {
   ClientRecord,
+  ClientRole,
   REMINDER_LIMITS,
   SiteVisitReminder,
   SiteVisitReminderInput,
@@ -14,6 +20,8 @@ interface ReminderModalProps {
   editingReminder: SiteVisitReminder | null;
   defaultLocation?: string;
   defaultNote?: string;
+  brokerWhatsapp: string;
+  autoPromptBrokerWhatsapp: boolean;
   onClose: () => void;
   onSaveCreate: (input: SiteVisitReminderInput) => Promise<void>;
   onSaveReschedule: (
@@ -21,6 +29,15 @@ interface ReminderModalProps {
     updates: { visitAtMs: number; propertyLocation: string; note: string }
   ) => Promise<void>;
   onToast: (message: string, isError?: boolean) => void;
+}
+
+interface SavedReminderSummary {
+  clientName: string;
+  clientPhone: string;
+  clientRole: ClientRole;
+  propertyLocation: string;
+  visitAtMs: number;
+  note: string;
 }
 
 function toDateTimeLocalValue(ms: number): string {
@@ -63,6 +80,8 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
   editingReminder,
   defaultLocation,
   defaultNote,
+  brokerWhatsapp,
+  autoPromptBrokerWhatsapp,
   onClose,
   onSaveCreate,
   onSaveReschedule,
@@ -72,10 +91,15 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
   const [visitDateTime, setVisitDateTime] = useState('');
   const [location, setLocation] = useState('');
   const [note, setNote] = useState('');
+  const [sendBrokerWhatsapp, setSendBrokerWhatsapp] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [savedSummary, setSavedSummary] = useState<SavedReminderSummary | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    setSavedSummary(null);
+    setSendBrokerWhatsapp(autoPromptBrokerWhatsapp);
+
     if (editingReminder) {
       setSelectedClientId(editingReminder.clientId);
       setVisitDateTime(toDateTimeLocalValue(editingReminder.visitAtMs));
@@ -90,6 +114,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
     setLocation(defaultLocation || targetClient?.location || '');
     setNote(defaultNote || '');
   }, [
+    autoPromptBrokerWhatsapp,
     clients,
     defaultLocation,
     defaultNote,
@@ -129,12 +154,21 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
 
     setSubmitting(true);
     try {
+      let summary: SavedReminderSummary;
       if (editingReminder) {
         await onSaveReschedule(editingReminder.id, {
           visitAtMs,
           propertyLocation: cleanLocation,
           note,
         });
+        summary = {
+          clientName: editingReminder.clientName,
+          clientPhone: editingReminder.clientPhone,
+          clientRole: editingReminder.clientRole,
+          propertyLocation: cleanLocation,
+          visitAtMs,
+          note: note.trim(),
+        };
         onToast('Site visit reminder rescheduled.');
       } else {
         if (!activeClient) {
@@ -150,9 +184,22 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
           visitAtMs,
           note,
         });
+        summary = {
+          clientName: activeClient.name,
+          clientPhone: activeClient.phone,
+          clientRole: activeClient.role,
+          propertyLocation: cleanLocation,
+          visitAtMs,
+          note: note.trim(),
+        };
         onToast(`Site visit reminder set for ${activeClient.name}.`);
       }
-      onClose();
+
+      if (sendBrokerWhatsapp) {
+        setSavedSummary(summary);
+      } else {
+        onClose();
+      }
     } catch (err) {
       onToast(
         err instanceof Error ? err.message : 'Could not save site visit reminder.',
@@ -180,7 +227,11 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
           <h2 id="reminder-modal-title" className="text-base font-semibold text-slate-900 flex items-center gap-2">
             <CalendarClock className="w-4 h-4 text-indigo-600" />
             <span>
-              {editingReminder ? 'Reschedule Site Visit Reminder' : 'Schedule Site Visit Reminder'}
+              {savedSummary
+                ? 'Send Reminder to Your WhatsApp'
+                : editingReminder
+                ? 'Reschedule Site Visit Reminder'
+                : 'Schedule Site Visit Reminder'}
             </span>
           </h2>
           <button
@@ -193,143 +244,217 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
-          {editingReminder ? (
-            <div className="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
-              <p className="text-xs text-slate-500">Client</p>
+        {savedSummary ? (
+          <div className="p-6 space-y-5">
+            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 space-y-1.5">
+              <p className="text-xs font-semibold text-emerald-800">
+                Reminder saved in PropTrack
+              </p>
               <p className="text-sm font-semibold text-slate-900">
-                {editingReminder.clientName}{' '}
-                <span className="font-mono font-normal text-xs text-slate-500">
-                  · {editingReminder.clientPhone}
+                {savedSummary.clientName}{' '}
+                <span className="font-mono font-normal text-xs text-slate-600">
+                  · {savedSummary.clientPhone}
                 </span>
               </p>
+              <p className="text-xs text-slate-700 font-mono tabular-nums">
+                {formatVisitDateTime(savedSummary.visitAtMs)} · {savedSummary.propertyLocation}
+              </p>
             </div>
-          ) : (
-            <div>
-              <label htmlFor="reminder-client" className="block text-xs font-medium text-slate-700 mb-1.5">
-                Client to Contact *
-              </label>
-              <select
-                id="reminder-client"
-                required
-                value={selectedClientId}
-                onChange={(e) => handleClientChange(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-              >
-                {clients.length === 0 ? (
-                  <option value="">No clients available</option>
-                ) : (
-                  clients.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.role === 'seller' ? 'Seller' : 'Buyer'} · {c.phone})
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-          )}
 
-          <div>
-            <label htmlFor="reminder-datetime" className="block text-xs font-medium text-slate-700 mb-1.5">
-              Contact / Site Visit Date &amp; Time *
-            </label>
-            <input
-              id="reminder-datetime"
-              type="datetime-local"
-              required
-              value={visitDateTime}
-              onChange={(e) => setVisitDateTime(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-            />
-            <div className="flex flex-wrap gap-1.5 mt-2">
+            <div className="space-y-2.5">
+              <a
+                href={buildBrokerWhatsAppReminderUrl(brokerWhatsapp, savedSummary)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onClose}
+                className="w-full py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+              >
+                <Send className="w-4 h-4" />
+                <span>
+                  {brokerWhatsapp
+                    ? `Send to My WhatsApp (${brokerWhatsapp})`
+                    : 'Choose My Chat in WhatsApp'}
+                </span>
+              </a>
+
+              <a
+                href={buildWhatsAppVisitReminderUrl(savedSummary)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 px-4 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Also Remind Client on WhatsApp</span>
+              </a>
+
               <button
                 type="button"
-                onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('1h')))}
-                className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
+                onClick={onClose}
+                className="w-full py-2 px-4 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-medium transition-colors"
               >
-                In 1 Hour
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('today_5pm')))}
-                className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
-              >
-                Today 5:00 PM
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('tomorrow_1030')))}
-                className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
-              >
-                Tomorrow 10:30 AM
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('tomorrow_4pm')))}
-                className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
-              >
-                Tomorrow 4:00 PM
+                Done
               </button>
             </div>
           </div>
+        ) : (
+          <form onSubmit={(e) => void handleSubmit(e)} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+            {editingReminder ? (
+              <div className="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
+                <p className="text-xs text-slate-500">Client</p>
+                <p className="text-sm font-semibold text-slate-900">
+                  {editingReminder.clientName}{' '}
+                  <span className="font-mono font-normal text-xs text-slate-500">
+                    · {editingReminder.clientPhone}
+                  </span>
+                </p>
+              </div>
+            ) : (
+              <div>
+                <label htmlFor="reminder-client" className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Client to Contact *
+                </label>
+                <select
+                  id="reminder-client"
+                  required
+                  value={selectedClientId}
+                  onChange={(e) => handleClientChange(e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                >
+                  {clients.length === 0 ? (
+                    <option value="">No clients available</option>
+                  ) : (
+                    clients.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({c.role === 'seller' ? 'Seller' : 'Buyer'} · {c.phone})
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+            )}
 
-          <div>
-            <label htmlFor="reminder-location" className="block text-xs font-medium text-slate-700 mb-1.5">
-              Site Visit Property / Location *
-            </label>
-            <div className="relative">
-              <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <div>
+              <label htmlFor="reminder-datetime" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Contact / Site Visit Date &amp; Time *
+              </label>
               <input
-                id="reminder-location"
-                type="text"
+                id="reminder-datetime"
+                type="datetime-local"
                 required
-                maxLength={REMINDER_LIMITS.LOCATION_MAX}
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="e.g., Baner, Pune — 2 BHK East Facing"
-                className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                value={visitDateTime}
+                onChange={(e) => setVisitDateTime(e.target.value)}
+                className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              />
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('1h')))}
+                  className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
+                >
+                  In 1 Hour
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('today_5pm')))}
+                  className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
+                >
+                  Today 5:00 PM
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('tomorrow_1030')))}
+                  className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
+                >
+                  Tomorrow 10:30 AM
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('tomorrow_4pm')))}
+                  className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
+                >
+                  Tomorrow 4:00 PM
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="reminder-location" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Site Visit Property / Location *
+              </label>
+              <div className="relative">
+                <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  id="reminder-location"
+                  type="text"
+                  required
+                  maxLength={REMINDER_LIMITS.LOCATION_MAX}
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="e.g., Baner, Pune — 2 BHK East Facing"
+                  className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="reminder-note" className="text-xs font-medium text-slate-700">
+                  Reminder Note
+                </label>
+                <span className="text-xs font-mono tabular-nums text-slate-400">
+                  {note.length}/{REMINDER_LIMITS.NOTE_MAX}
+                </span>
+              </div>
+              <textarea
+                id="reminder-note"
+                rows={2}
+                maxLength={REMINDER_LIMITS.NOTE_MAX}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g., Call client 30 mins before visit to confirm keys & gate entry"
+                className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>
-          </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="reminder-note" className="text-xs font-medium text-slate-700">
-                Reminder Note
-              </label>
-              <span className="text-xs font-mono tabular-nums text-slate-400">
-                {note.length}/{REMINDER_LIMITS.NOTE_MAX}
+            <label className="flex items-start gap-2.5 p-3 rounded-lg bg-emerald-50/70 border border-emerald-200/80 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={sendBrokerWhatsapp}
+                onChange={(e) => setSendBrokerWhatsapp(e.target.checked)}
+                className="mt-0.5 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span className="text-xs text-slate-700 leading-relaxed">
+                <span className="font-semibold text-slate-900">
+                  Send this reminder to my WhatsApp
+                </span>{' '}
+                after saving
+                {brokerWhatsapp ? (
+                  <span className="font-mono text-emerald-700"> ({brokerWhatsapp})</span>
+                ) : (
+                  <span className="text-slate-500"> (you can set your number in Site Visits)</span>
+                )}
               </span>
-            </div>
-            <textarea
-              id="reminder-note"
-              rows={2}
-              maxLength={REMINDER_LIMITS.NOTE_MAX}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g., Call client 30 mins before visit to confirm keys & gate entry"
-              className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-            />
-          </div>
+            </label>
 
-          <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting || (!editingReminder && !activeClient)}
-              className="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg transition-colors inline-flex items-center gap-2 whitespace-nowrap"
-            >
-              <Check className="w-4 h-4" />
-              <span>{submitting ? 'Saving...' : 'Save Reminder'}</span>
-            </button>
-          </div>
-        </form>
+            <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || (!editingReminder && !activeClient)}
+                className="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <Check className="w-4 h-4" />
+                <span>{submitting ? 'Saving...' : 'Save Reminder'}</span>
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

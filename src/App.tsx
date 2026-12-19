@@ -19,7 +19,9 @@ import {
   Phone,
   Plus,
   Search,
+  Send,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Upload,
   Users,
@@ -30,15 +32,20 @@ import { ClientModal } from './components/ClientModal';
 import { ClientTable } from './components/ClientTable';
 import { DeleteModal } from './components/DeleteModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { PackagesView } from './components/PackagesView';
+import { PlayStoreModal } from './components/PlayStoreModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { ReminderModal } from './components/ReminderModal';
 import { RestoreModal } from './components/RestoreModal';
 import { SiteVisitsView } from './components/SiteVisitsView';
 import { SmartMatchesView } from './components/SmartMatchesView';
+import { useBrokerSettings } from './hooks/useBrokerSettings';
 import { useClients } from './hooks/useClients';
 import { useReminders } from './hooks/useReminders';
 import { BROKER_PACKAGES, useSubscription } from './hooks/useSubscription';
 import {
+  buildBrokerWhatsAppReminderUrl,
   buildWhatsAppVisitReminderUrl,
   computeSmartMatches,
   formatVisitDateTime,
@@ -97,6 +104,13 @@ function CRMWorkspace() {
     removeReminder,
   } = useReminders();
 
+  const {
+    brokerWhatsapp,
+    autoPromptBrokerWhatsapp,
+    settingsSaving,
+    saveBrokerWhatsapp,
+  } = useBrokerSettings();
+
   const [activeTab, setActiveTab] = useState<ActiveTab>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
@@ -109,6 +123,7 @@ function CRMWorkspace() {
   const [editingClient, setEditingClient] = useState<ClientRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ClientRecord | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [playStoreModalOpen, setPlayStoreModalOpen] = useState(false);
 
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
   const [reminderClient, setReminderClient] = useState<ClientRecord | null>(null);
@@ -649,6 +664,22 @@ function CRMWorkspace() {
                 : 'Trial'}
             </span>
           </button>
+
+          <PWAInstallButton variant="sidebar" />
+
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                setPlayStoreModalOpen(true);
+                setMobileMenuOpen(false);
+              }}
+              className="w-full px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2.5 transition-colors whitespace-nowrap"
+            >
+              <Smartphone className="w-4 h-4 text-indigo-600" />
+              <span>Play Store App Pack</span>
+            </button>
+          )}
         </div>
 
         <div className="pt-4 border-t border-slate-200 space-y-1">
@@ -903,6 +934,8 @@ function CRMWorkspace() {
                         <span>{signingIn ? 'Signing in...' : 'Sign in with Google'}</span>
                       </button>
 
+                      <PWAInstallButton variant="card" />
+
                       <div className="pt-4 border-t border-slate-100 text-xs text-slate-500 space-y-1.5">
                         <p>
                           Includes a 15-day free trial and cloud sync across mobile and desktop.
@@ -921,6 +954,7 @@ function CRMWorkspace() {
           </div>
         </main>
 
+        <OfflineIndicator />
         {toastBanner}
       </div>
     );
@@ -1100,13 +1134,22 @@ function CRMWorkspace() {
                       <span>Call</span>
                     </a>
                     <a
+                      href={buildBrokerWhatsAppReminderUrl(brokerWhatsapp, nextDue)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>My WhatsApp</span>
+                    </a>
+                    <a
                       href={buildWhatsAppVisitReminderUrl(nextDue)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
-                      <span>WhatsApp</span>
+                      <span>Client WA</span>
                     </a>
                     <button
                       type="button"
@@ -1313,11 +1356,16 @@ function CRMWorkspace() {
                   reminders={reminders}
                   hasClients={clients.length > 0}
                   alertsEnabled={alertsEnabled}
+                  brokerWhatsapp={brokerWhatsapp}
+                  autoPromptBrokerWhatsapp={autoPromptBrokerWhatsapp}
+                  settingsSaving={settingsSaving}
+                  onSaveBrokerWhatsapp={saveBrokerWhatsapp}
                   onToggleAlerts={handleToggleAlerts}
                   onOpenSchedule={() => handleOpenScheduleReminder(clients[0] || null)}
                   onReschedule={handleOpenRescheduleReminder}
                   onComplete={handleCompleteReminder}
                   onDelete={handleDeleteReminder}
+                  onToast={showToast}
                 />
               )
             ) : loading ? (
@@ -1470,11 +1518,21 @@ function CRMWorkspace() {
         editingReminder={editingReminder}
         defaultLocation={reminderDefaultLocation}
         defaultNote={reminderDefaultNote}
+        brokerWhatsapp={brokerWhatsapp}
+        autoPromptBrokerWhatsapp={autoPromptBrokerWhatsapp}
         onClose={() => setReminderModalOpen(false)}
         onSaveCreate={createReminder}
         onSaveReschedule={rescheduleReminder}
         onToast={showToast}
       />
+
+      <PlayStoreModal
+        isOpen={playStoreModalOpen}
+        onClose={() => setPlayStoreModalOpen(false)}
+        onToast={showToast}
+      />
+
+      <OfflineIndicator />
 
       {/* Toast Notification */}
       {toastBanner}

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
 
@@ -8,6 +9,7 @@ const DIST_DIR = path.resolve(process.cwd(), 'dist');
 
 async function createAppServer(): Promise<void> {
   const app = express();
+  const httpServer = http.createServer(app);
   app.use(express.json({ limit: '64kb' }));
 
   app.all('/api/*', (_req, res) => {
@@ -15,14 +17,38 @@ async function createAppServer(): Promise<void> {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    const disableHmr = process.env.DISABLE_HMR === 'true';
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ...(disableHmr ? { hmr: false, ws: false } : { ws: { server: httpServer } }),
+      },
+      plugins: disableHmr
+        ? [
+            {
+              name: 'disable-hmr-client-websocket',
+              transform(code, id) {
+                const normalizedId = id.replace(/\\/g, '/').split('?')[0];
+                if (normalizedId.endsWith('/vite/dist/client/client.mjs')) {
+                  return {
+                    code: code.replace(
+                      'transport.connect(createHMRHandler(handleMessage));',
+                      '/* HMR disabled: WebSocket connect skipped */'
+                    ),
+                    map: null,
+                  };
+                }
+                return null;
+              },
+            },
+          ]
+        : [],
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(DIST_DIR));
+    app.use(express.static(DIST_DIR, { dotfiles: 'allow' }));
     app.get('*', (_req, res) => {
       const indexFile = path.join(DIST_DIR, 'index.html');
       if (!fs.existsSync(indexFile)) {
@@ -33,7 +59,7 @@ async function createAppServer(): Promise<void> {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`PropTrack server listening on http://0.0.0.0:${PORT}`);
   });
 }
