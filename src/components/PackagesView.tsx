@@ -183,12 +183,12 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
         payerUpiId: cleanPayerUpi,
         paymentApp,
       });
-      onToast(`${selectedPaidPkg.name} activated. Payment recorded for owner review.`);
+      onToast(`Payment submitted for ${selectedPaidPkg.name}. Plan activates once the owner verifies your UPI reference.`);
       setSelectedPaidPkg(null);
       setPaymentRef('');
       setPayerUpiId('');
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Unable to activate package.', true);
+      onToast(err instanceof Error ? err.message : 'Unable to submit payment.', true);
     } finally {
       setSubmitting(false);
     }
@@ -199,7 +199,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     setVerifyingId(paymentId);
     try {
       await onVerifyPaymentReceipt(paymentId);
-      onToast('Payment marked as verified.');
+      onToast('Payment verified and client plan activated.');
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Unable to verify payment.', true);
     } finally {
@@ -233,17 +233,27 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                   className={`font-semibold ${
                     subscription.status === 'active'
                       ? 'text-emerald-700'
+                      : subscription.status === 'pending_verification'
+                      ? 'text-amber-700'
                       : 'text-rose-600'
                   }`}
                 >
-                  {subscription.status === 'active' ? 'Active' : 'Expired'}
+                  {subscription.status === 'active'
+                    ? 'Active'
+                    : subscription.status === 'pending_verification'
+                    ? 'Pending Owner Verification'
+                    : 'Expired'}
                 </span>
-                <span className="text-slate-300" aria-hidden="true">·</span>
-                <span className="font-mono tabular-nums">
-                  {daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} remaining
-                </span>
-                <span className="text-slate-300" aria-hidden="true">·</span>
-                <span>Valid until {formatExpiry(subscription.expiresAtMs)}</span>
+                {subscription.status === 'active' && (
+                  <>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">
+                      {daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} remaining
+                    </span>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span>Valid until {formatExpiry(subscription.expiresAtMs)}</span>
+                  </>
+                )}
                 {subscription.payerUpiId && (
                   <>
                     <span className="text-slate-300" aria-hidden="true">·</span>
@@ -554,9 +564,9 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                             type="button"
                             disabled={verifyingId === rec.id}
                             onClick={() => void handleVerifyReceipt(rec.id)}
-                            className="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold transition-colors disabled:opacity-50"
+                            className="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
                           >
-                            {verifyingId === rec.id ? 'Verifying...' : 'Mark Verified'}
+                            {verifyingId === rec.id ? 'Activating...' : 'Verify & Activate'}
                           </button>
                         ) : (
                           <span className="text-slate-400">Done</span>
@@ -811,7 +821,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                         className="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg transition-colors inline-flex items-center gap-2"
                       >
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>{submitting ? 'Submitting...' : 'Confirm & Activate'}</span>
+                        <span>{submitting ? 'Submitting...' : 'Submit for Verification'}</span>
                       </button>
                     </div>
                   </form>

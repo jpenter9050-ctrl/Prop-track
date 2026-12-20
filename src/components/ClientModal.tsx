@@ -1,6 +1,22 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Building, Check, Contact, Home, KeyRound, Search, ShoppingBag, X } from 'lucide-react';
-import { formatClientPrice, parseVCFContact } from '../lib/crmUtils';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Building,
+  Check,
+  Contact,
+  Home,
+  KeyRound,
+  Search,
+  ShoppingBag,
+  X,
+} from 'lucide-react';
+import {
+  formatClientPrice,
+  formatINR,
+  isSafeHttpUrl,
+  normalizePhoneDigits,
+  parseVCFContact,
+} from '../lib/crmUtils';
 import {
   CLIENT_LIMITS,
   ClientFormValues,
@@ -14,6 +30,7 @@ import {
 interface ClientModalProps {
   isOpen: boolean;
   editingClient: ClientRecord | null;
+  existingClients?: ClientRecord[];
   onClose: () => void;
   onSave: (values: ClientFormValues, editingId?: string) => Promise<void>;
   onToast: (message: string, isError?: boolean) => void;
@@ -31,6 +48,7 @@ interface NavigatorWithContacts extends Navigator {
 export const ClientModal: React.FC<ClientModalProps> = ({
   isOpen,
   editingClient,
+  existingClients = [],
   onClose,
   onSave,
   onToast,
@@ -43,6 +61,9 @@ export const ClientModal: React.FC<ClientModalProps> = ({
   const [config, setConfig] = useState('');
   const [location, setLocation] = useState('');
   const [priceInput, setPriceInput] = useState('');
+  const [commissionInput, setCommissionInput] = useState('');
+  const [photoUrl, setPhotoUrl] = useState('');
+  const [mapUrl, setMapUrl] = useState('');
   const [status, setStatus] = useState<LeadStatus>(LeadStatus.ACTIVE);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -52,14 +73,28 @@ export const ClientModal: React.FC<ClientModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     if (editingClient) {
-      setRole(editingClient.role);
-      setDealType(editingClient.dealType || DealType.SELL);
+      const nextRole = editingClient.role;
+      const nextDeal =
+        editingClient.dealType === DealType.RENT
+          ? DealType.RENT
+          : nextRole === ClientRole.SELLER
+          ? DealType.SELL
+          : DealType.BUY;
+      setRole(nextRole);
+      setDealType(nextDeal);
       setName(editingClient.name);
       setPhone(editingClient.phone);
       setPropertyType(editingClient.propertyType);
       setConfig(editingClient.config || '');
       setLocation(editingClient.location);
       setPriceInput(editingClient.price > 0 ? String(editingClient.price) : '');
+      setCommissionInput(
+        editingClient.commissionAmount && editingClient.commissionAmount > 0
+          ? String(editingClient.commissionAmount)
+          : ''
+      );
+      setPhotoUrl(editingClient.photoUrl || '');
+      setMapUrl(editingClient.mapUrl || '');
       setStatus(editingClient.status);
       setNotes(editingClient.notes || '');
     } else {
@@ -71,14 +106,32 @@ export const ClientModal: React.FC<ClientModalProps> = ({
       setConfig('');
       setLocation('');
       setPriceInput('');
+      setCommissionInput('');
+      setPhotoUrl('');
+      setMapUrl('');
       setStatus(LeadStatus.ACTIVE);
       setNotes('');
     }
   }, [editingClient, isOpen]);
 
+  const duplicateClient = useMemo(() => {
+    const normalized = normalizePhoneDigits(phone);
+    if (normalized.length < 7) return null;
+    return (
+      existingClients.find(
+        (c) =>
+          c.id !== editingClient?.id &&
+          normalizePhoneDigits(c.phone) === normalized
+      ) || null
+    );
+  }, [editingClient?.id, existingClients, phone]);
+
   if (!isOpen) return null;
 
   const parsedPrice = Number(priceInput) || 0;
+  const parsedCommission = Number(commissionInput) || 0;
+  const photoUrlInvalid = photoUrl.trim() !== '' && !isSafeHttpUrl(photoUrl.trim());
+  const mapUrlInvalid = mapUrl.trim() !== '' && !isSafeHttpUrl(mapUrl.trim());
 
   const handlePickPhoneBook = async () => {
     const nav = navigator as NavigatorWithContacts;
@@ -118,6 +171,14 @@ export const ClientModal: React.FC<ClientModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
+    if (photoUrlInvalid) {
+      onToast('Photo link must start with https:// or http://', true);
+      return;
+    }
+    if (mapUrlInvalid) {
+      onToast('Map pin link must start with https:// or http://', true);
+      return;
+    }
     setSubmitting(true);
     try {
       await onSave(
@@ -130,6 +191,9 @@ export const ClientModal: React.FC<ClientModalProps> = ({
           config,
           location,
           price: parsedPrice,
+          commissionAmount: parsedCommission,
+          photoUrl: photoUrl.trim(),
+          mapUrl: mapUrl.trim(),
           status,
           notes,
         },
@@ -212,21 +276,36 @@ export const ClientModal: React.FC<ClientModalProps> = ({
 
             <div>
               <span className="block text-xs font-medium text-slate-600 mb-1.5">
-                Sell / Rent / Buy *
+                {role === ClientRole.SELLER ? 'Listing Type *' : 'Requirement Type *'}
               </span>
-              <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setDealType(DealType.SELL)}
-                  className={`py-2 px-3 rounded-md text-sm font-medium flex items-center justify-center gap-1.5 transition-colors ${
-                    dealType === DealType.SELL
-                      ? 'bg-white text-indigo-700 shadow-sm font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Building className="w-4 h-4" />
-                  <span>Sell</span>
-                </button>
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-lg">
+                {role === ClientRole.SELLER ? (
+                  <button
+                    type="button"
+                    onClick={() => setDealType(DealType.SELL)}
+                    className={`py-2 px-3 rounded-md text-sm font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                      dealType === DealType.SELL
+                        ? 'bg-white text-indigo-700 shadow-sm font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Building className="w-4 h-4" />
+                    <span>Sell</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setDealType(DealType.BUY)}
+                    className={`py-2 px-3 rounded-md text-sm font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                      dealType === DealType.BUY
+                        ? 'bg-white text-indigo-700 shadow-sm font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <ShoppingBag className="w-4 h-4" />
+                    <span>Buy</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setDealType(DealType.RENT)}
@@ -238,18 +317,6 @@ export const ClientModal: React.FC<ClientModalProps> = ({
                 >
                   <KeyRound className="w-4 h-4" />
                   <span>Rent</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDealType(DealType.BUY)}
-                  className={`py-2 px-3 rounded-md text-sm font-medium flex items-center justify-center gap-1.5 transition-colors ${
-                    dealType === DealType.BUY
-                      ? 'bg-white text-indigo-700 shadow-sm font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>Buy</span>
                 </button>
               </div>
             </div>
@@ -304,6 +371,14 @@ export const ClientModal: React.FC<ClientModalProps> = ({
                 placeholder="e.g., +91 98201 23456"
                 className="w-full px-3.5 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
+              {duplicateClient && (
+                <p className="mt-1.5 text-xs text-amber-700 flex items-start gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>
+                    Possible duplicate: <span className="font-semibold">{duplicateClient.name}</span> ({duplicateClient.role === ClientRole.SELLER ? 'Seller' : 'Buyer'}, {duplicateClient.location}) already uses this number.
+                  </span>
+                </p>
+              )}
             </div>
           </div>
 
@@ -393,20 +468,93 @@ export const ClientModal: React.FC<ClientModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <label htmlFor="lead-status" className="block text-xs font-medium text-slate-700 mb-1.5">
-              Deal Status
-            </label>
-            <select
-              id="lead-status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as LeadStatus)}
-              className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-            >
-              <option value={LeadStatus.ACTIVE}>Active / Hot Lead</option>
-              <option value={LeadStatus.NEGOTIATING}>Site Visit / Negotiating</option>
-              <option value={LeadStatus.CLOSED}>Deal Closed (Locked)</option>
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="lead-status" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Deal Status
+              </label>
+              <select
+                id="lead-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as LeadStatus)}
+                className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              >
+                <option value={LeadStatus.ACTIVE}>Active / Hot Lead</option>
+                <option value={LeadStatus.NEGOTIATING}>Site Visit / Negotiating</option>
+                <option value={LeadStatus.CLOSED}>Deal Closed (Locked)</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="broker-commission" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Expected Brokerage / Fee (₹)
+              </label>
+              <div className="relative">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-mono">
+                  ₹
+                </span>
+                <input
+                  id="broker-commission"
+                  type="number"
+                  min={CLIENT_LIMITS.COMMISSION_MIN}
+                  max={CLIENT_LIMITS.COMMISSION_MAX}
+                  step="any"
+                  value={commissionInput}
+                  onChange={(e) => setCommissionInput(e.target.value)}
+                  placeholder="Optional, e.g., 85000"
+                  className="w-full pl-8 pr-3.5 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+              </div>
+              <p className="text-xs font-mono tabular-nums text-emerald-700 mt-1 min-h-4">
+                {parsedCommission > 0 ? `Fee: ${formatINR(parsedCommission)}` : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="property-photo-url" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Property Photo Link (optional)
+              </label>
+              <input
+                id="property-photo-url"
+                type="url"
+                maxLength={CLIENT_LIMITS.URL_MAX}
+                value={photoUrl}
+                onChange={(e) => setPhotoUrl(e.target.value)}
+                placeholder="https://drive.google.com/..."
+                className={`w-full px-3.5 py-2 text-sm bg-white border rounded-lg focus:outline-none focus:ring-2 ${
+                  photoUrlInvalid
+                    ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                    : 'border-slate-300 focus:ring-indigo-500/20 focus:border-indigo-500'
+                }`}
+              />
+              {photoUrlInvalid && (
+                <p className="text-xs text-rose-600 mt-1">Use an https:// or http:// link.</p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="property-map-url" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Google Maps Pin Link (optional)
+              </label>
+              <input
+                id="property-map-url"
+                type="url"
+                maxLength={CLIENT_LIMITS.URL_MAX}
+                value={mapUrl}
+                onChange={(e) => setMapUrl(e.target.value)}
+                placeholder="https://maps.google.com/..."
+                className={`w-full px-3.5 py-2 text-sm bg-white border rounded-lg focus:outline-none focus:ring-2 ${
+                  mapUrlInvalid
+                    ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                    : 'border-slate-300 focus:ring-indigo-500/20 focus:border-indigo-500'
+                }`}
+              />
+              {mapUrlInvalid && (
+                <p className="text-xs text-rose-600 mt-1">Use an https:// or http:// link.</p>
+              )}
+            </div>
           </div>
 
           <div>

@@ -7,9 +7,11 @@ import {
   Cloud,
   Copy,
   Download,
+  FileSpreadsheet,
   FolderOpen,
   Handshake,
   Home,
+  IndianRupee,
   LayoutGrid,
   List,
   LogIn,
@@ -32,6 +34,7 @@ import { ClientModal } from './components/ClientModal';
 import { ClientTable } from './components/ClientTable';
 import { DeleteModal } from './components/DeleteModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FollowUpDrawer } from './components/FollowUpDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PackagesView } from './components/PackagesView';
 import { PlayStoreModal } from './components/PlayStoreModal';
@@ -46,8 +49,11 @@ import { useReminders } from './hooks/useReminders';
 import { BROKER_PACKAGES, useSubscription } from './hooks/useSubscription';
 import {
   buildBrokerWhatsAppReminderUrl,
+  buildTelHref,
   buildWhatsAppVisitReminderUrl,
   computeSmartMatches,
+  exportClientsToCSV,
+  formatINR,
   formatVisitDateTime,
   getReminderTimingState,
   sanitizeClientPayload,
@@ -62,6 +68,8 @@ import {
   LeadStatus,
   PropertyType,
   SiteVisitReminder,
+  SiteVisitReminderInput,
+  SiteVisitReminderStatus,
   ViewMode,
 } from './types/client';
 
@@ -74,6 +82,8 @@ function CRMWorkspace() {
     isCloudSynced,
     clients,
     loading,
+    hasMore: hasMoreClients,
+    loadMoreClients,
     localDraftCount,
     createClient,
     updateClient,
@@ -98,10 +108,13 @@ function CRMWorkspace() {
     reminders,
     pendingReminders,
     loading: remindersLoading,
+    hasMore: hasMoreReminders,
+    loadMoreReminders,
     createReminder,
     rescheduleReminder,
     updateReminderStatus,
     removeReminder,
+    restoreReminders,
   } = useReminders();
 
   const {
@@ -121,6 +134,7 @@ function CRMWorkspace() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<ClientRecord | null>(null);
+  const [followUpClient, setFollowUpClient] = useState<ClientRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ClientRecord | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [playStoreModalOpen, setPlayStoreModalOpen] = useState(false);
@@ -147,6 +161,7 @@ function CRMWorkspace() {
 
   const [pendingRestore, setPendingRestore] = useState<{
     records: ClientFormValues[];
+    reminders: Array<Partial<SiteVisitReminderInput> & { status?: SiteVisitReminderStatus }>;
     fileName: string;
   } | null>(null);
 
@@ -202,6 +217,29 @@ function CRMWorkspace() {
     [clients]
   );
   const smartMatches = useMemo(() => computeSmartMatches(clients), [clients]);
+
+  const closedCommissionStats = useMemo(() => {
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+    let total = 0;
+    let thisMonth = 0;
+    let closedCount = 0;
+    for (const c of clients) {
+      if (c.status === LeadStatus.CLOSED) {
+        closedCount++;
+        const fee = Number(c.commissionAmount) || 0;
+        if (fee > 0) {
+          total += fee;
+          const updated = new Date(c.updatedAtMs);
+          if (updated.getFullYear() === curYear && updated.getMonth() === curMonth) {
+            thisMonth += fee;
+          }
+        }
+      }
+    }
+    return { total, thisMonth, closedCount };
+  }, [clients]);
 
   const nextRemindersByClientId = useMemo(() => {
     const map: Record<string, SiteVisitReminder> = {};
@@ -345,6 +383,9 @@ function CRMWorkspace() {
         price: client.price,
         status: LeadStatus.ACTIVE,
         notes: client.notes,
+        commissionAmount: client.commissionAmount || 0,
+        photoUrl: client.photoUrl || '',
+        mapUrl: client.mapUrl || '',
       });
       showToast(`Created new active lead from ${client.name}.`);
     } catch (err) {
@@ -384,16 +425,29 @@ function CRMWorkspace() {
     }
   };
 
-  const handleExportBackup = () => {
+  const handleExportCSV = () => {
     if (clients.length === 0) {
-      showToast('No clients available to backup.', true);
+      showToast('No clients available to export.', true);
+      return;
+    }
+    exportClientsToCSV(clients);
+    showToast(`Exported ${clients.length} ${clients.length === 1 ? 'client' : 'clients'} to CSV.`);
+  };
+
+  const handleExportBackup = () => {
+    if (clients.length === 0 && reminders.length === 0) {
+      showToast('No data available to backup.', true);
       return;
     }
     const payload = {
       app: 'PropTrack Broker CRM',
+      version: 2,
       exportedAt: new Date().toISOString(),
       count: clients.length,
+      reminderCount: reminders.length,
+      brokerWhatsapp: brokerWhatsapp || '',
       clients: clients.map(({ id: _id, ownerId: _ownerId, ...rest }) => rest),
+      reminders: reminders.map(({ id: _id, ownerId: _ownerId, ...rest }) => rest),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
@@ -406,12 +460,19 @@ function CRMWorkspace() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast(`Downloaded backup (${clients.length} clients).`);
+    showToast(
+      `Downloaded backup (${clients.length} clients, ${reminders.length} reminders).`
+    );
   };
 
   const handleRestoreFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Backup file is too large (max 5 MB).', true);
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
@@ -428,6 +489,7 @@ function CRMWorkspace() {
         }
 
         const validRecords = rawArray
+          .slice(0, 450)
           .filter(
             (item: unknown) =>
               item &&
@@ -446,7 +508,25 @@ function CRMWorkspace() {
           return;
         }
 
-        setPendingRestore({ records: validRecords, fileName: file.name });
+        const rawReminders: Array<
+          Partial<SiteVisitReminderInput> & { status?: SiteVisitReminderStatus }
+        > = Array.isArray(parsed?.reminders)
+          ? parsed.reminders
+              .slice(0, 450)
+              .filter(
+                (r: Partial<SiteVisitReminderInput> & { status?: SiteVisitReminderStatus }) =>
+                  r &&
+                  typeof r === 'object' &&
+                  r.status !== 'completed' &&
+                  r.status !== 'cancelled'
+              )
+          : [];
+
+        setPendingRestore({
+          records: validRecords,
+          reminders: rawReminders,
+          fileName: file.name,
+        });
       } catch {
         showToast('Could not read JSON file. Please check file integrity.', true);
       } finally {
@@ -458,14 +538,19 @@ function CRMWorkspace() {
 
   const handleExecuteRestore = async (mode: 'merge' | 'replace') => {
     if (!pendingRestore) return;
-    const { records } = pendingRestore;
+    const { records, reminders: backupReminders } = pendingRestore;
     setPendingRestore(null);
     try {
       const count = await restoreClients(records, mode);
+      let remCount = 0;
+      if (backupReminders.length > 0) {
+        remCount = await restoreReminders(backupReminders);
+      }
+      const remNote = remCount > 0 ? ` and ${remCount} ${remCount === 1 ? 'reminder' : 'reminders'}` : '';
       showToast(
         mode === 'replace'
-          ? `Replaced list with ${count} clients.`
-          : `Merged ${count} new ${count === 1 ? 'client' : 'clients'}.`
+          ? `Replaced list with ${count} clients${remNote}.`
+          : `Merged ${count} new ${count === 1 ? 'client' : 'clients'}${remNote}.`
       );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Error restoring backup.', true);
@@ -661,6 +746,8 @@ function CRMWorkspace() {
             <span className="font-mono tabular-nums text-xs text-slate-500">
               {subscription && subscription.status === 'active'
                 ? `${daysRemaining}d`
+                : subscription?.status === 'pending_verification'
+                ? 'Pending'
                 : 'Trial'}
             </span>
           </button>
@@ -686,6 +773,14 @@ function CRMWorkspace() {
           <p className="px-3 text-xs font-semibold text-slate-400 mb-2">
             Data &amp; Backups
           </p>
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            className="w-full px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2.5 transition-colors whitespace-nowrap"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            <span>Export CSV</span>
+          </button>
           <button
             type="button"
             onClick={handleExportBackup}
@@ -1049,15 +1144,23 @@ function CRMWorkspace() {
         <main className="flex-1 max-w-[1320px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
           {activeTab !== 'packages' &&
             (!subscription || subscription.status !== 'active') && (
-            <section className="bg-white rounded-xl border border-indigo-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <section
+              className={`bg-white rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                subscription?.status === 'pending_verification'
+                  ? 'border-amber-200'
+                  : 'border-indigo-200'
+              }`}
+            >
               <div className="text-xs sm:text-sm text-slate-700">
                 <span className="font-semibold text-slate-900">Broker Package:</span>{' '}
-                {!subscription?.trialUsed
+                {subscription?.status === 'pending_verification'
+                  ? 'Your UPI payment is pending owner verification.'
+                  : !subscription?.trialUsed
                   ? 'Activate your 15-day free trial or choose 6 Months (₹1,200/-) · 1 Year (₹2,200).'
                   : 'Your trial has ended. Renew with 6 Months (₹1,200/-) or 1 Year (₹2,200).'}
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                {!subscription?.trialUsed && (
+                {!subscription?.trialUsed && subscription?.status !== 'pending_verification' && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1127,7 +1230,7 @@ function CRMWorkspace() {
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <a
-                      href={`tel:${nextDue.clientPhone}`}
+                      href={buildTelHref(nextDue.clientPhone)}
                       className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                     >
                       <Phone className="w-3.5 h-3.5 text-indigo-600" />
@@ -1173,7 +1276,7 @@ function CRMWorkspace() {
 
           {/* KPI Summary Row */}
           {activeTab !== 'packages' && activeTab !== 'reminders' && (
-          <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <section className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
             <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-slate-500">Total Leads</p>
@@ -1186,7 +1289,7 @@ function CRMWorkspace() {
 
             <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-emerald-700">Sellers (Inventory)</p>
+                <p className="text-xs font-medium text-emerald-700">Sellers</p>
                 <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
                   {sellersCount}
                 </p>
@@ -1196,7 +1299,7 @@ function CRMWorkspace() {
 
             <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-sky-700">Buyers (Demand)</p>
+                <p className="text-xs font-medium text-sky-700">Buyers</p>
                 <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
                   {buyersCount}
                 </p>
@@ -1217,6 +1320,19 @@ function CRMWorkspace() {
               </div>
               <Handshake className="w-5 h-5 text-indigo-600" />
             </button>
+
+            <div className="col-span-2 lg:col-span-1 bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-emerald-700">Closed Brokerage</p>
+                <p className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1 truncate">
+                  {formatINR(closedCommissionStats.total)}
+                </p>
+                <p className="text-[11px] text-slate-500 font-mono tabular-nums">
+                  {formatINR(closedCommissionStats.thisMonth)} this month
+                </p>
+              </div>
+              <IndianRupee className="w-5 h-5 text-emerald-600 shrink-0" />
+            </div>
           </section>
           )}
 
@@ -1355,6 +1471,8 @@ function CRMWorkspace() {
                 <SiteVisitsView
                   reminders={reminders}
                   hasClients={clients.length > 0}
+                  hasMore={hasMoreReminders}
+                  onLoadMore={loadMoreReminders}
                   alertsEnabled={alertsEnabled}
                   brokerWhatsapp={brokerWhatsapp}
                   autoPromptBrokerWhatsapp={autoPromptBrokerWhatsapp}
@@ -1462,27 +1580,55 @@ function CRMWorkspace() {
                 )}
               </div>
             ) : viewMode === 'table' ? (
-              <ClientTable
-                clients={filteredClients}
-                nextRemindersByClientId={nextRemindersByClientId}
-                onEdit={handleOpenEdit}
-                onDuplicateAsActive={(c) => void handleDuplicateAsActive(c)}
-                onScheduleReminder={(c) => handleOpenScheduleReminder(c)}
-                onDelete={setDeleteTarget}
-              />
+              <div className="space-y-4">
+                <ClientTable
+                  clients={filteredClients}
+                  nextRemindersByClientId={nextRemindersByClientId}
+                  onEdit={handleOpenEdit}
+                  onDuplicateAsActive={(c) => void handleDuplicateAsActive(c)}
+                  onScheduleReminder={(c) => handleOpenScheduleReminder(c)}
+                  onOpenFollowUps={setFollowUpClient}
+                  onDelete={setDeleteTarget}
+                />
+                {hasMoreClients && (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={loadMoreClients}
+                      className="px-5 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors"
+                    >
+                      Load More Clients
+                    </button>
+                  </div>
+                )}
+              </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredClients.map((client) => (
-                  <ClientCard
-                    key={client.id}
-                    client={client}
-                    nextReminder={nextRemindersByClientId[client.id]}
-                    onEdit={handleOpenEdit}
-                    onDuplicateAsActive={(c) => void handleDuplicateAsActive(c)}
-                    onScheduleReminder={(c) => handleOpenScheduleReminder(c)}
-                    onDelete={setDeleteTarget}
-                  />
-                ))}
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredClients.map((client) => (
+                    <ClientCard
+                      key={client.id}
+                      client={client}
+                      nextReminder={nextRemindersByClientId[client.id]}
+                      onEdit={handleOpenEdit}
+                      onDuplicateAsActive={(c) => void handleDuplicateAsActive(c)}
+                      onScheduleReminder={(c) => handleOpenScheduleReminder(c)}
+                      onOpenFollowUps={setFollowUpClient}
+                      onDelete={setDeleteTarget}
+                    />
+                  ))}
+                </div>
+                {hasMoreClients && (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={loadMoreClients}
+                      className="px-5 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors"
+                    >
+                      Load More Clients
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </section>
@@ -1493,8 +1639,15 @@ function CRMWorkspace() {
       <ClientModal
         isOpen={modalOpen}
         editingClient={editingClient}
+        existingClients={clients}
         onClose={() => setModalOpen(false)}
         onSave={handleSaveClient}
+        onToast={showToast}
+      />
+
+      <FollowUpDrawer
+        client={followUpClient}
+        onClose={() => setFollowUpClient(null)}
         onToast={showToast}
       />
 
@@ -1506,6 +1659,7 @@ function CRMWorkspace() {
 
       <RestoreModal
         pendingRecords={pendingRestore?.records ?? null}
+        reminderCount={pendingRestore?.reminders.length ?? 0}
         fileName={pendingRestore?.fileName ?? ''}
         onCancel={() => setPendingRestore(null)}
         onExecute={handleExecuteRestore}

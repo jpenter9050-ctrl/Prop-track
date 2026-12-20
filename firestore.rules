@@ -35,13 +35,17 @@ service cloud.firestore {
       return vpa is string && vpa.size() >= 5 && vpa.size() <= 100 && vpa.matches('^[a-zA-Z0-9._\\-]+@[a-zA-Z0-9.\\-]+$');
     }
 
+    function isOptionalHttpUrl(val) {
+      return val is string && val.size() <= 500 && (val == '' || val.matches('^https?://.+'));
+    }
+
     // Validation Blueprint for Client Entity
     function isValidClient(data) {
       return data.keys().hasAll([
         'role', 'name', 'phone', 'propertyType', 'location', 'price', 'status', 'ownerId', 'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
-        'role', 'dealType', 'name', 'phone', 'propertyType', 'config', 'location', 'price', 'status', 'notes', 'ownerId', 'createdAt', 'updatedAt'
+        'role', 'dealType', 'name', 'phone', 'propertyType', 'config', 'location', 'price', 'status', 'notes', 'commissionAmount', 'photoUrl', 'mapUrl', 'ownerId', 'createdAt', 'updatedAt'
       ])
       && data.role in ['seller', 'buyer']
       && (!('dealType' in data) || data.dealType in ['Sell', 'Rent', 'Buy'])
@@ -53,6 +57,9 @@ service cloud.firestore {
       && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 1000000000000
       && data.status in ['Active', 'Negotiating', 'Closed']
       && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+      && (!('commissionAmount' in data) || ((data.commissionAmount is int || data.commissionAmount is float) && data.commissionAmount >= 0 && data.commissionAmount <= 100000000))
+      && (!('photoUrl' in data) || isOptionalHttpUrl(data.photoUrl))
+      && (!('mapUrl' in data) || isOptionalHttpUrl(data.mapUrl))
       && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
@@ -61,7 +68,7 @@ service cloud.firestore {
     // Action helpers for Client updates
     function isEditClientAction() {
       return incoming().diff(existing()).affectedKeys().hasOnly([
-        'role', 'dealType', 'name', 'phone', 'propertyType', 'config', 'location', 'price', 'status', 'notes', 'updatedAt'
+        'role', 'dealType', 'name', 'phone', 'propertyType', 'config', 'location', 'price', 'status', 'notes', 'commissionAmount', 'photoUrl', 'mapUrl', 'updatedAt'
       ]);
     }
 
@@ -105,6 +112,52 @@ service cloud.firestore {
       allow delete: if isVerifiedUser()
         && isValidId(userId)
         && isValidId(clientId)
+        && request.auth.uid == userId
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Validation Blueprint for ClientFollowUp Entity
+    function isValidFollowUp(data, clientId) {
+      return data.keys().hasAll(['clientId', 'kind', 'text', 'ownerId', 'createdAt'])
+      && data.keys().hasOnly(['clientId', 'kind', 'text', 'ownerId', 'createdAt'])
+      && data.clientId is string && isValidId(data.clientId) && data.clientId == clientId
+      && data.kind in ['call', 'visit', 'whatsapp', 'note']
+      && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+      && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+      && data.createdAt is timestamp;
+    }
+
+    // Client Follow-Up Timeline Subcollection
+    match /users/{userId}/clients/{clientId}/followUps/{followUpId} {
+      allow get: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(clientId)
+        && isValidId(followUpId)
+        && request.auth.uid == userId
+        && (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(clientId)
+        && request.auth.uid == userId
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(clientId)
+        && isValidId(followUpId)
+        && request.auth.uid == userId
+        && isValidFollowUp(incoming(), clientId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(userId)/clients/$(clientId))
+        && get(/databases/$(database)/documents/users/$(userId)/clients/$(clientId)).data.ownerId == request.auth.uid;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(clientId)
+        && isValidId(followUpId)
         && request.auth.uid == userId
         && existing().ownerId == request.auth.uid;
     }
@@ -231,7 +284,7 @@ service cloud.firestore {
     }
 
     // Validation Blueprint for BrokerSubscription Entity
-    function isValidSubscription(data) {
+    function isValidSubscription(data, expectedOwnerId) {
       return data.keys().hasAll([
         'planId', 'planLabel', 'priceINR', 'durationDays', 'status', 'trialUsed', 'ownerId', 'expiresAtMs', 'activatedAt', 'createdAt', 'updatedAt'
       ])
@@ -242,54 +295,90 @@ service cloud.firestore {
       && data.planLabel is string && data.planLabel.size() >= 1 && data.planLabel.size() <= 80
       && (data.priceINR is int || data.priceINR is float) && data.priceINR >= 0 && data.priceINR <= 100000
       && data.durationDays is int && data.durationDays >= 15 && data.durationDays <= 366
-      && data.status in ['active', 'expired']
+      && data.status in ['active', 'pending_verification', 'expired']
       && data.trialUsed is bool
       && (!('paymentRef' in data) || (data.paymentRef is string && data.paymentRef.size() <= 100))
       && (!('payerUpiId' in data) || (data.payerUpiId is string && data.payerUpiId.size() <= 100))
-      && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+      && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == expectedOwnerId
       && (data.expiresAtMs is int || data.expiresAtMs is float) && data.expiresAtMs > 0
       && data.activatedAt is timestamp
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
 
-    // Broker Subscription / Trial Record
+    function isSelfFreeTrialCreate(data) {
+      return data.planId == 'trial_15d'
+        && data.priceINR == 0
+        && data.durationDays == 15
+        && data.status == 'active'
+        && data.trialUsed == true
+        && data.expiresAtMs <= request.time.toMillis() + 16 * 86400000;
+    }
+
+    function isValidPaidPlanPricing(planId, amount, durationDays) {
+      return (planId == 'pro_6m' && amount == 1200 && durationDays == 180)
+        || (planId == 'pro_1y' && amount == 2200 && durationDays == 365);
+    }
+
+    function isSelfPendingSubmission(data) {
+      return data.planId in ['pro_6m', 'pro_1y']
+        && isValidPaidPlanPricing(data.planId, data.priceINR, data.durationDays)
+        && data.status == 'pending_verification'
+        && data.expiresAtMs <= request.time.toMillis();
+    }
+
+    // Broker Subscription / Trial Record (paid plans can ONLY be activated by owner after UPI verification)
     match /users/{userId}/subscription/{subId} {
       allow get: if isVerifiedUser()
         && isValidId(userId)
         && isValidId(subId)
-        && request.auth.uid == userId
-        && (resource == null || existing().ownerId == request.auth.uid);
+        && (isOwnerAdmin() || (request.auth.uid == userId && (resource == null || existing().ownerId == request.auth.uid)));
 
       allow list: if isVerifiedUser()
         && isValidId(userId)
-        && request.auth.uid == userId
-        && existing().ownerId == request.auth.uid;
+        && (isOwnerAdmin() || (request.auth.uid == userId && existing().ownerId == request.auth.uid));
 
       allow create: if isVerifiedUser()
         && isValidId(userId)
         && isValidId(subId)
-        && request.auth.uid == userId
-        && isValidSubscription(incoming())
+        && isValidSubscription(incoming(), userId)
         && incoming().activatedAt == request.time
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          isOwnerAdmin()
+          || (request.auth.uid == userId && (isSelfFreeTrialCreate(incoming()) || isSelfPendingSubmission(incoming())))
+        );
 
       allow update: if isVerifiedUser()
         && isValidId(userId)
         && isValidId(subId)
-        && request.auth.uid == userId
-        && isValidSubscription(incoming())
-        && existing().ownerId == request.auth.uid
+        && isValidSubscription(incoming(), userId)
+        && existing().ownerId == userId
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
-        && incoming().activatedAt == request.time
         && incoming().updatedAt == request.time
         && (!existing().trialUsed || incoming().trialUsed == true)
-        && (existing().planId != 'trial_15d' || incoming().planId != 'trial_15d')
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'planId', 'planLabel', 'priceINR', 'durationDays', 'status', 'trialUsed', 'paymentRef', 'payerUpiId', 'activatedAt', 'expiresAtMs', 'updatedAt'
-        ]);
+        && (
+          (
+            isOwnerAdmin()
+            && incoming().activatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'planId', 'planLabel', 'priceINR', 'durationDays', 'status', 'trialUsed', 'paymentRef', 'payerUpiId', 'activatedAt', 'expiresAtMs', 'updatedAt'
+            ])
+          )
+          || (
+            request.auth.uid == userId
+            && incoming().planId in ['pro_6m', 'pro_1y']
+            && isValidPaidPlanPricing(incoming().planId, incoming().priceINR, incoming().durationDays)
+            && incoming().status == 'pending_verification'
+            && incoming().expiresAtMs == existing().expiresAtMs
+            && incoming().activatedAt == existing().activatedAt
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'planId', 'planLabel', 'priceINR', 'durationDays', 'status', 'paymentRef', 'payerUpiId', 'updatedAt'
+            ])
+          )
+        );
 
       allow delete: if false;
     }
@@ -358,6 +447,10 @@ service cloud.firestore {
         && isValidPaymentReceipt(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().status == 'submitted'
+        && ((incoming().planId == 'pro_6m' && incoming().amountINR == 1200)
+          || (incoming().planId == 'pro_1y' && incoming().amountINR == 2200))
+        && exists(/databases/$(database)/documents/appConfig/payment)
+        && incoming().ownerUpiId == get(/databases/$(database)/documents/appConfig/payment).data.upiId
         && !('verifiedAt' in incoming())
         && incoming().createdAt == request.time;
 

@@ -34,6 +34,9 @@ export interface ClientRecord {
   price: number;
   status: LeadStatus;
   notes: string;
+  commissionAmount?: number;
+  photoUrl?: string;
+  mapUrl?: string;
   ownerId?: string;
   createdAtMs: number;
   updatedAtMs: number;
@@ -50,6 +53,20 @@ export interface ClientFormValues {
   price: number;
   status: LeadStatus;
   notes: string;
+  commissionAmount?: number;
+  photoUrl?: string;
+  mapUrl?: string;
+}
+
+export type FollowUpKind = 'call' | 'visit' | 'whatsapp' | 'note';
+
+export interface ClientFollowUp {
+  id: string;
+  clientId: string;
+  kind: FollowUpKind;
+  text: string;
+  ownerId: string;
+  createdAtMs: number;
 }
 
 export interface SmartMatch {
@@ -57,6 +74,8 @@ export interface SmartMatch {
   seller: ClientRecord;
   isStretch: boolean;
   priceDelta: number;
+  matchScore: number;
+  bhkNote?: string;
 }
 
 export type ActiveTab = 'all' | 'seller' | 'buyer' | 'matches' | 'reminders' | 'packages';
@@ -79,12 +98,14 @@ export interface BrokerPackageOption {
   features: string[];
 }
 
+export type SubscriptionStatus = 'active' | 'pending_verification' | 'expired';
+
 export interface BrokerSubscription {
   planId: BrokerPlanId;
   planLabel: string;
   priceINR: number;
   durationDays: number;
-  status: 'active' | 'expired';
+  status: SubscriptionStatus;
   trialUsed: boolean;
   paymentRef: string;
   payerUpiId?: string;
@@ -130,7 +151,15 @@ export const CLIENT_LIMITS = {
   NOTES_MAX: 2000,
   PRICE_MIN: 0,
   PRICE_MAX: 1000000000000,
+  COMMISSION_MIN: 0,
+  COMMISSION_MAX: 100000000,
+  URL_MAX: 500,
   OWNER_ID_PATTERN: /^[a-zA-Z0-9_-]+$/,
+} as const;
+
+export const FOLLOWUP_LIMITS = {
+  TEXT_MIN: 1,
+  TEXT_MAX: 500,
 } as const;
 
 export const PAYMENT_LIMITS = {

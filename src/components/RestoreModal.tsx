@@ -4,6 +4,7 @@ import { ClientFormValues } from '../types/client';
 
 interface RestoreModalProps {
   pendingRecords: ClientFormValues[] | null;
+  reminderCount?: number;
   fileName: string;
   onCancel: () => void;
   onExecute: (mode: 'merge' | 'replace') => Promise<void>;
@@ -11,6 +12,7 @@ interface RestoreModalProps {
 
 export const RestoreModal: React.FC<RestoreModalProps> = ({
   pendingRecords,
+  reminderCount = 0,
   fileName,
   onCancel,
   onExecute,
@@ -34,12 +36,18 @@ export const RestoreModal: React.FC<RestoreModalProps> = ({
           <FileUp className="w-5 h-5" />
         </div>
         <h2 id="restore-modal-title" className="text-base font-semibold text-slate-900 text-center">
-          Restore Client Backup
+          Restore Backup
         </h2>
         <p className="text-sm text-slate-600 text-center mt-1.5 mb-5">
           Found <span className="font-mono font-semibold text-slate-900">{pendingRecords.length}</span> valid client{' '}
-          {pendingRecords.length === 1 ? 'record' : 'records'} in{' '}
-          <span className="font-medium text-slate-800">{fileName}</span>. Choose how to apply them:
+          {pendingRecords.length === 1 ? 'record' : 'records'}
+          {reminderCount > 0 ? (
+            <>
+              {' '}and <span className="font-mono font-semibold text-slate-900">{reminderCount}</span> site visit{' '}
+              {reminderCount === 1 ? 'reminder' : 'reminders'}
+            </>
+          ) : null}{' '}
+          in <span className="font-medium text-slate-800">{fileName}</span>. Choose how to apply them:
         </p>
 
         <div className="space-y-2.5">

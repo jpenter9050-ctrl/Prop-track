@@ -14,7 +14,7 @@ export const SmartMatchesView: React.FC<SmartMatchesViewProps> = ({
 }) => {
   return (
     <div className="space-y-3">
-      {matches.map(({ buyer, seller, isStretch, priceDelta }) => {
+      {matches.map(({ buyer, seller, isStretch, priceDelta, matchScore, bhkNote }) => {
         const dealType = seller.dealType || DealType.SELL;
         const isRent = dealType === DealType.RENT;
 
@@ -65,19 +65,27 @@ export const SmartMatchesView: React.FC<SmartMatchesViewProps> = ({
             </div>
 
             <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
-              <div className="flex items-center gap-1.5 text-xs font-medium">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium">
+                <span className="font-mono tabular-nums font-semibold text-indigo-700">
+                  {matchScore}% Match
+                </span>
+                <span className="text-slate-300" aria-hidden="true">·</span>
+                {bhkNote && (
+                  <>
+                    <span className="text-slate-700">{bhkNote}</span>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                  </>
+                )}
                 {isStretch ? (
-                  <>
-                    <TrendingUp className="w-3.5 h-3.5 text-amber-600" />
-                    <span className="text-amber-700">
-                      +15% Stretch ({formatClientPrice(Math.abs(priceDelta), dealType)} above)
-                    </span>
-                  </>
+                  <span className="inline-flex items-center gap-1 text-amber-700">
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    <span>+15% ({formatClientPrice(Math.abs(priceDelta), dealType)} over)</span>
+                  </span>
                 ) : (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-emerald-700">Exact Budget Match</span>
-                  </>
+                  <span className="inline-flex items-center gap-1 text-emerald-700">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>In Budget</span>
+                  </span>
                 )}
               </div>
 

@@ -2,6 +2,9 @@ import React from 'react';
 import {
   CalendarPlus,
   CopyPlus,
+  History,
+  Image as ImageIcon,
+  Map as MapIcon,
   MessageCircle,
   Pencil,
   Phone,
@@ -9,11 +12,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
+  buildTelHref,
   buildWhatsAppChatUrl,
   buildWhatsAppShareUrl,
   formatClientPrice,
+  formatINR,
   formatVisitDateTime,
   getReminderTimingState,
+  isSafeHttpUrl,
 } from '../lib/crmUtils';
 import {
   ClientRecord,
@@ -29,6 +35,7 @@ interface ClientTableProps {
   onEdit: (client: ClientRecord) => void;
   onDuplicateAsActive: (client: ClientRecord) => void;
   onScheduleReminder: (client: ClientRecord) => void;
+  onOpenFollowUps: (client: ClientRecord) => void;
   onDelete: (client: ClientRecord) => void;
 }
 
@@ -38,6 +45,7 @@ export const ClientTable: React.FC<ClientTableProps> = ({
   onEdit,
   onDuplicateAsActive,
   onScheduleReminder,
+  onOpenFollowUps,
   onDelete,
 }) => {
   return (
@@ -98,13 +106,45 @@ export const ClientTable: React.FC<ClientTableProps> = ({
                       <p className="text-xs text-slate-500">{client.config}</p>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-xs text-slate-700 max-w-[200px] truncate">
-                    {client.location}
+                  <td className="py-3 px-4 text-xs text-slate-700 max-w-[220px]">
+                    <p className="truncate">{client.location}</p>
+                    {((client.photoUrl && isSafeHttpUrl(client.photoUrl)) ||
+                      (client.mapUrl && isSafeHttpUrl(client.mapUrl))) && (
+                      <div className="flex items-center gap-2.5 mt-0.5 text-[11px] font-medium">
+                        {client.photoUrl && isSafeHttpUrl(client.photoUrl) && (
+                          <a
+                            href={client.photoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700"
+                          >
+                            <ImageIcon className="w-3 h-3" />
+                            <span>Photo</span>
+                          </a>
+                        )}
+                        {client.mapUrl && isSafeHttpUrl(client.mapUrl) && (
+                          <a
+                            href={client.mapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800"
+                          >
+                            <MapIcon className="w-3 h-3" />
+                            <span>Map</span>
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     <span className="font-mono tabular-nums font-semibold text-slate-900">
                       {formatClientPrice(client.price, client.dealType || DealType.SELL)}
                     </span>
+                    {client.commissionAmount && client.commissionAmount > 0 ? (
+                      <p className="text-[11px] font-mono tabular-nums text-emerald-700 mt-0.5">
+                        Fee: {formatINR(client.commissionAmount)}
+                      </p>
+                    ) : null}
                   </td>
                   <td className="py-3 px-4 whitespace-nowrap">
                     <p
@@ -135,7 +175,7 @@ export const ClientTable: React.FC<ClientTableProps> = ({
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
                       <a
-                        href={`tel:${client.phone}`}
+                        href={buildTelHref(client.phone)}
                         title="Call client"
                         className="w-8 h-8 rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 inline-flex items-center justify-center transition-colors"
                       >
@@ -159,6 +199,14 @@ export const ClientTable: React.FC<ClientTableProps> = ({
                       >
                         <Share2 className="w-3.5 h-3.5" />
                       </a>
+                      <button
+                        type="button"
+                        onClick={() => onOpenFollowUps(client)}
+                        title="Follow-up timeline"
+                        className="w-8 h-8 rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 inline-flex items-center justify-center transition-colors"
+                      >
+                        <History className="w-3.5 h-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => onScheduleReminder(client)}

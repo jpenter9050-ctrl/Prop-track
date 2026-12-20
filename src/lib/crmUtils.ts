@@ -25,18 +25,33 @@ export function formatClientPrice(amount: number, dealType: DealType): string {
   return dealType === DealType.RENT ? `${base}/mo` : base;
 }
 
+export function isSafeHttpUrl(raw: string): boolean {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return true;
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function normalizePhoneDigits(phone: string): string {
+  const digits = (phone || '').replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
 export function sanitizeClientPayload(input: Partial<ClientFormValues>): ClientFormValues {
   const role = input.role === ClientRole.BUYER ? ClientRole.BUYER : ClientRole.SELLER;
-  const dealType =
-    input.dealType === DealType.RENT
-      ? DealType.RENT
-      : input.dealType === DealType.BUY
-      ? DealType.BUY
-      : input.dealType === DealType.SELL
-      ? DealType.SELL
-      : role === ClientRole.BUYER
-      ? DealType.BUY
-      : DealType.SELL;
+  let dealType: DealType;
+  if (input.dealType === DealType.RENT) {
+    dealType = DealType.RENT;
+  } else if (role === ClientRole.SELLER) {
+    dealType = DealType.SELL;
+  } else {
+    dealType = DealType.BUY;
+  }
 
   const validTypes = Object.values(PropertyType);
   const propertyType = validTypes.includes(input.propertyType as PropertyType)
@@ -59,6 +74,17 @@ export function sanitizeClientPayload(input: Partial<ClientFormValues>): ClientF
     ? Math.min(Math.max(0, rawPrice), CLIENT_LIMITS.PRICE_MAX)
     : 0;
 
+  const rawComm = Number(input.commissionAmount);
+  const commissionAmount = Number.isFinite(rawComm)
+    ? Math.min(Math.max(0, rawComm), CLIENT_LIMITS.COMMISSION_MAX)
+    : 0;
+
+  const rawPhoto = String(input.photoUrl ?? '').trim().slice(0, CLIENT_LIMITS.URL_MAX);
+  const photoUrl = rawPhoto && isSafeHttpUrl(rawPhoto) ? rawPhoto : '';
+
+  const rawMap = String(input.mapUrl ?? '').trim().slice(0, CLIENT_LIMITS.URL_MAX);
+  const mapUrl = rawMap && isSafeHttpUrl(rawMap) ? rawMap : '';
+
   return {
     role,
     dealType,
@@ -70,7 +96,21 @@ export function sanitizeClientPayload(input: Partial<ClientFormValues>): ClientF
     price,
     status,
     notes,
+    commissionAmount,
+    photoUrl,
+    mapUrl,
   };
+}
+
+export function extractBhkCount(config: string): number | null {
+  if (!config) return null;
+  const match = config.match(/(\d(?:\.\d)?)\s*(?:bhk|rk|br|bed)/i);
+  if (match) {
+    const val = Number(match[1]);
+    return Number.isFinite(val) && val > 0 ? val : null;
+  }
+  if (/\bstudio\b/i.test(config)) return 0.5;
+  return null;
 }
 
 export function computeSmartMatches(clients: ClientRecord[]): SmartMatch[] {
@@ -92,33 +132,65 @@ export function computeSmartMatches(clients: ClientRecord[]): SmartMatch[] {
 
       const bLoc = (buyer.location || '').toLowerCase().trim();
       const sLoc = (seller.location || '').toLowerCase().trim();
-      const locMatch =
-        !bLoc ||
-        !sLoc ||
-        bLoc.includes(sLoc) ||
-        sLoc.includes(bLoc) ||
-        bLoc
-          .split(/[\s,]+/)
-          .some((word) => word.length > 2 && sLoc.includes(word));
+      const exactLoc = Boolean(bLoc && sLoc && (bLoc === sLoc || bLoc.includes(sLoc) || sLoc.includes(bLoc)));
+      const partialLoc =
+        !exactLoc &&
+        Boolean(
+          bLoc &&
+            sLoc &&
+            bLoc
+              .split(/[\s,]+/)
+              .some((word) => word.length > 2 && sLoc.includes(word))
+        );
+      if (bLoc && sLoc && !exactLoc && !partialLoc) continue;
 
-      if (!locMatch) continue;
+      // BHK / size compatibility check
+      const bBhk = extractBhkCount(buyer.config || '');
+      const sBhk = extractBhkCount(seller.config || '');
+      if (bBhk !== null && sBhk !== null && Math.abs(bBhk - sBhk) > 1) {
+        continue;
+      }
 
       const bBudget = Number(buyer.price) || 0;
       const sPrice = Number(seller.price) || 0;
 
       if (bBudget === 0 || sPrice <= bBudget * 1.15) {
         const isStretch = bBudget > 0 && sPrice > bBudget;
+
+        let score = 20; // Property & deal type match
+        score += exactLoc ? 25 : partialLoc ? 15 : 10;
+        score += isStretch ? 15 : 30;
+
+        let bhkNote: string | undefined;
+        if (bBhk !== null && sBhk !== null) {
+          if (Math.abs(bBhk - sBhk) < 0.01) {
+            score += 25;
+            bhkNote = `Exact ${sBhk === 0.5 ? 'Studio' : `${sBhk} BHK`}`;
+          } else {
+            score += 10;
+            bhkNote = `Close size (${sBhk} vs ${bBhk} BHK)`;
+          }
+        } else {
+          score += 15;
+        }
+
         matches.push({
           buyer,
           seller,
           isStretch,
           priceDelta: sPrice - bBudget,
+          matchScore: Math.min(100, score),
+          bhkNote,
         });
       }
     }
   }
 
-  return matches.sort((a, b) => Number(a.isStretch) - Number(b.isStretch));
+  return matches.sort(
+    (a, b) =>
+      b.matchScore - a.matchScore ||
+      Number(a.isStretch) - Number(b.isStretch)
+  );
 }
 
 function normalizeWhatsAppPhone(phone: string): string {
@@ -164,6 +236,8 @@ export function buildWhatsAppShareUrl(client: ClientRecord): string {
     `• *${priceLabel}:* ${formatClientPrice(client.price, client.dealType || DealType.SELL)}`,
     `• *Status:* ${client.status}`,
     client.notes ? `• *Notes:* ${client.notes}` : '',
+    client.photoUrl && isSafeHttpUrl(client.photoUrl) ? `• *Photo:* ${client.photoUrl}` : '',
+    client.mapUrl && isSafeHttpUrl(client.mapUrl) ? `• *Map Pin:* ${client.mapUrl}` : '',
     '\n_Shared via PropTrack CRM_',
   ]
     .filter(Boolean)
@@ -176,7 +250,14 @@ export function buildWhatsAppPitchUrl(buyer: ClientRecord, seller: ClientRecord)
   const waPhone = normalizeWhatsAppPhone(buyer.phone);
   const isRent = seller.dealType === DealType.RENT;
   const priceText = formatClientPrice(seller.price, seller.dealType || DealType.SELL);
-  const text = `Hello ${buyer.name}, I found a matching ${seller.config || ''} ${seller.propertyType} for ${isRent ? 'rent' : 'sale'} in ${seller.location} at ${priceText}. Would you like to schedule a site visit?`.replace(/\s+/g, ' ');
+  const extras = [
+    seller.photoUrl && isSafeHttpUrl(seller.photoUrl) ? `Photos: ${seller.photoUrl}` : '',
+    seller.mapUrl && isSafeHttpUrl(seller.mapUrl) ? `Location: ${seller.mapUrl}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const baseText = `Hello ${buyer.name}, I found a matching ${seller.config || ''} ${seller.propertyType} for ${isRent ? 'rent' : 'sale'} in ${seller.location} at ${priceText}. Would you like to schedule a site visit?`.replace(/\s+/g, ' ');
+  const text = extras ? `${baseText}\n${extras}` : baseText;
   return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
 }
 
@@ -291,6 +372,171 @@ export function buildBrokerWhatsAppDigestUrl(
     : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
 }
 
+function toIcsUtcStamp(ms: number): string {
+  return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+function escapeIcsText(val: string): string {
+  return (val || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+}
+
+export function buildGoogleCalendarVisitUrl(reminder: {
+  clientName: string;
+  clientPhone: string;
+  clientRole: ClientRole;
+  propertyLocation: string;
+  visitAtMs: number;
+  note?: string;
+}): string {
+  const start = toIcsUtcStamp(reminder.visitAtMs);
+  const end = toIcsUtcStamp(reminder.visitAtMs + 45 * 60 * 1000);
+  const roleLabel = reminder.clientRole === ClientRole.SELLER ? 'Seller' : 'Buyer';
+  const title = `Site Visit: ${reminder.clientName} (${roleLabel})`;
+  const details = [
+    `Client: ${reminder.clientName} (${roleLabel})`,
+    `Phone: ${reminder.clientPhone}`,
+    `Location: ${reminder.propertyLocation}`,
+    reminder.note ? `Note: ${reminder.note}` : '',
+    'Scheduled via PropTrack CRM',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: title,
+    dates: `${start}/${end}`,
+    location: reminder.propertyLocation,
+    details,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+export function downloadVisitICS(reminder: {
+  id?: string;
+  clientName: string;
+  clientPhone: string;
+  clientRole: ClientRole;
+  propertyLocation: string;
+  visitAtMs: number;
+  note?: string;
+}): void {
+  const roleLabel = reminder.clientRole === ClientRole.SELLER ? 'Seller' : 'Buyer';
+  const uid = `${reminder.id || Date.now()}-${reminder.visitAtMs}@proptrack.crm`;
+  const dtStamp = toIcsUtcStamp(Date.now());
+  const dtStart = toIcsUtcStamp(reminder.visitAtMs);
+  const dtEnd = toIcsUtcStamp(reminder.visitAtMs + 45 * 60 * 1000);
+  const summary = `Site Visit: ${reminder.clientName} (${roleLabel})`;
+  const description = [
+    `Client: ${reminder.clientName} (${roleLabel})`,
+    `Phone: ${reminder.clientPhone}`,
+    reminder.note ? `Note: ${reminder.note}` : '',
+    'Scheduled via PropTrack CRM',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//PropTrack CRM//Site Visits//EN',
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${dtStamp}`,
+    `DTSTART:${dtStart}`,
+    `DTEND:${dtEnd}`,
+    `SUMMARY:${escapeIcsText(summary)}`,
+    `LOCATION:${escapeIcsText(reminder.propertyLocation)}`,
+    `DESCRIPTION:${escapeIcsText(description)}`,
+    'BEGIN:VALARM',
+    'TRIGGER:-PT30M',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${escapeIcsText(`Upcoming ${summary}`)}`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const safeName = reminder.clientName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'visit';
+  a.download = `proptrack-visit-${safeName}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function buildTelHref(phone: string): string {
+  const cleaned = String(phone || '').replace(/[^+\d]/g, '');
+  return `tel:${cleaned}`;
+}
+
+function escapeCsvCell(value: unknown): string {
+  let text = String(value ?? '');
+  if (/^\s*[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+export function exportClientsToCSV(clients: ClientRecord[]): void {
+  const headers = [
+    'Name',
+    'Phone',
+    'Role',
+    'Deal Type',
+    'Property Type',
+    'Size / BHK',
+    'Location',
+    'Price / Budget (INR)',
+    'Status',
+    'Commission (INR)',
+    'Photo URL',
+    'Map URL',
+    'Notes',
+    'Created Date',
+  ];
+
+  const rows = clients.map((c) => [
+    c.name,
+    c.phone,
+    c.role,
+    c.dealType,
+    c.propertyType,
+    c.config,
+    c.location,
+    c.price,
+    c.status,
+    c.commissionAmount || 0,
+    c.photoUrl || '',
+    c.mapUrl || '',
+    c.notes,
+    new Date(c.createdAtMs).toISOString().slice(0, 10),
+  ]);
+
+  const csv = [headers, ...rows]
+    .map((row) => row.map(escapeCsvCell).join(','))
+    .join('\r\n');
+
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `proptrack-clients-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export function parseVCFContact(text: string): { name?: string; phone?: string } {
   const nameMatch = text.match(/FN:(.*)/i);
   const telMatch = text.match(/TEL[^:]*:(.*)/i);
@@ -312,6 +558,7 @@ export const SAMPLE_CLIENTS: ClientFormValues[] = [
     price: 8500000,
     status: LeadStatus.ACTIVE,
     notes: 'East facing, covered car parking, modular kitchen, ready to move.',
+    commissionAmount: 85000,
   },
   {
     role: ClientRole.BUYER,
@@ -324,6 +571,7 @@ export const SAMPLE_CLIENTS: ClientFormValues[] = [
     price: 8200000,
     status: LeadStatus.ACTIVE,
     notes: 'Pre-approved home loan, looking to finalize within 30 days.',
+    commissionAmount: 82000,
   },
   {
     role: ClientRole.SELLER,
@@ -336,6 +584,7 @@ export const SAMPLE_CLIENTS: ClientFormValues[] = [
     price: 38000,
     status: LeadStatus.ACTIVE,
     notes: 'Family preferred, 11-month lease, covered parking included.',
+    commissionAmount: 38000,
   },
   {
     role: ClientRole.BUYER,
@@ -348,5 +597,6 @@ export const SAMPLE_CLIENTS: ClientFormValues[] = [
     price: 40000,
     status: LeadStatus.NEGOTIATING,
     notes: 'Moving next month, prefers gated society near IT park.',
+    commissionAmount: 40000,
   },
 ];

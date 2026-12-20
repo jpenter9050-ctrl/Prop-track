@@ -3,7 +3,10 @@ import {
   CalendarClock,
   CalendarPlus,
   CopyPlus,
+  History,
+  Image as ImageIcon,
   Lock,
+  Map as MapIcon,
   MapPin,
   MessageCircle,
   Pencil,
@@ -12,11 +15,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
+  buildTelHref,
   buildWhatsAppChatUrl,
   buildWhatsAppShareUrl,
   formatClientPrice,
+  formatINR,
   formatVisitDateTime,
   getReminderTimingState,
+  isSafeHttpUrl,
 } from '../lib/crmUtils';
 import {
   ClientRecord,
@@ -32,6 +38,7 @@ interface ClientCardProps {
   onEdit: (client: ClientRecord) => void;
   onDuplicateAsActive: (client: ClientRecord) => void;
   onScheduleReminder: (client: ClientRecord) => void;
+  onOpenFollowUps: (client: ClientRecord) => void;
   onDelete: (client: ClientRecord) => void;
 }
 
@@ -41,6 +48,7 @@ export const ClientCard: React.FC<ClientCardProps> = ({
   onEdit,
   onDuplicateAsActive,
   onScheduleReminder,
+  onOpenFollowUps,
   onDelete,
 }) => {
   const isSeller = client.role === ClientRole.SELLER;
@@ -90,6 +98,14 @@ export const ClientCard: React.FC<ClientCardProps> = ({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenFollowUps(client)}
+              title="Follow-up timeline"
+              className="w-8 h-8 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 flex items-center justify-center transition-colors"
+            >
+              <History className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={() => onScheduleReminder(client)}
@@ -146,6 +162,11 @@ export const ClientCard: React.FC<ClientCardProps> = ({
                 ? 'Asking Price'
                 : 'Max Budget'}
             </p>
+            {client.commissionAmount && client.commissionAmount > 0 ? (
+              <p className="text-[11px] font-mono tabular-nums text-emerald-700 font-medium mt-0.5">
+                Brokerage: {formatINR(client.commissionAmount)}
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -156,6 +177,34 @@ export const ClientCard: React.FC<ClientCardProps> = ({
         ) : (
           <p className="text-xs text-slate-400 italic">No property notes added</p>
         )}
+
+        {(client.photoUrl && isSafeHttpUrl(client.photoUrl)) ||
+        (client.mapUrl && isSafeHttpUrl(client.mapUrl)) ? (
+          <div className="flex flex-wrap items-center gap-3 text-xs font-medium">
+            {client.photoUrl && isSafeHttpUrl(client.photoUrl) && (
+              <a
+                href={client.photoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>Photo</span>
+              </a>
+            )}
+            {client.mapUrl && isSafeHttpUrl(client.mapUrl) && (
+              <a
+                href={client.mapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800"
+              >
+                <MapIcon className="w-3.5 h-3.5" />
+                <span>Map</span>
+              </a>
+            )}
+          </div>
+        ) : null}
 
         {nextReminder && (
           <div className="flex items-center gap-1.5 text-xs">
@@ -196,7 +245,7 @@ export const ClientCard: React.FC<ClientCardProps> = ({
 
       <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100">
         <a
-          href={`tel:${client.phone}`}
+          href={buildTelHref(client.phone)}
           className="py-2 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
         >
           <Phone className="w-3.5 h-3.5 text-indigo-600" />

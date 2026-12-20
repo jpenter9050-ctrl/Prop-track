@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarClock, Check, MapPin, MessageCircle, Send, X } from 'lucide-react';
+import { CalendarClock, CalendarPlus, Check, Download, MapPin, MessageCircle, Send, X } from 'lucide-react';
 import {
   buildBrokerWhatsAppReminderUrl,
+  buildGoogleCalendarVisitUrl,
   buildWhatsAppVisitReminderUrl,
+  downloadVisitICS,
   formatVisitDateTime,
 } from '../lib/crmUtils';
 import {
@@ -286,6 +288,29 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 <MessageCircle className="w-4 h-4" />
                 <span>Also Remind Client on WhatsApp</span>
               </a>
+
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={buildGoogleCalendarVisitUrl(savedSummary)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-2 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <CalendarPlus className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Google Calendar</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadVisitICS(savedSummary);
+                    onToast('Calendar reminder (.ics) downloaded.');
+                  }}
+                  className="py-2 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Download .ics</span>
+                </button>
+              </div>
 
               <button
                 type="button"

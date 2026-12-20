@@ -57,6 +57,22 @@
           "maxLength": 2000,
           "description": "Detailed property requirements and broker notes."
         },
+        "commissionAmount": {
+          "type": "number",
+          "description": "Estimated or earned brokerage commission in INR."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^$|^https?://.+",
+          "description": "Optional HTTP(S) link to a property photo or brochure."
+        },
+        "mapUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^$|^https?://.+",
+          "description": "Optional HTTP(S) Google Maps location pin URL."
+        },
         "ownerId": {
           "type": "string",
           "minLength": 1,
@@ -114,7 +130,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["active", "expired"],
+          "enum": ["active", "pending_verification", "expired"],
           "description": "Current subscription status."
         },
         "trialUsed": {
@@ -410,6 +426,44 @@
         "ownerId",
         "updatedAt"
       ]
+    },
+    "ClientFollowUp": {
+      "title": "ClientFollowUp",
+      "description": "Timestamped call, site visit, WhatsApp, or note entry logged under a broker's client record.",
+      "type": "object",
+      "properties": {
+        "clientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID of the parent client document."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["call", "visit", "whatsapp", "note"],
+          "description": "Activity type for the follow-up log entry."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Short summary of the interaction or outcome."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the broker who created the follow-up entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the follow-up was recorded."
+        }
+      },
+      "required": ["clientId", "kind", "text", "ownerId", "createdAt"]
     }
   },
   "firestore": {
@@ -418,6 +472,12 @@
         "$ref": "#/entities/Client"
       },
       "description": "Private collection of buyer and seller client leads owned by an authenticated broker."
+    },
+    "/users/{userId}/clients/{clientId}/followUps/{followUpId}": {
+      "schema": {
+        "$ref": "#/entities/ClientFollowUp"
+      },
+      "description": "Private timestamped follow-up timeline entries for a broker's client."
     },
     "/users/{userId}/subscription/{subId}": {
       "schema": {

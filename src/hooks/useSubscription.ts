@@ -4,14 +4,15 @@ import {
   addDoc,
   collection,
   doc,
+  getDoc,
   limit,
   onSnapshot,
   query,
   serverTimestamp,
   setDoc,
   Timestamp,
-  updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   auth,
@@ -26,11 +27,10 @@ import {
   BrokerSubscription,
   OwnerPaymentConfig,
   PAYMENT_LIMITS,
+  SubscriptionStatus,
   UpiPaymentChannel,
   UpiPaymentReceipt,
 } from '../types/client';
-
-const LOCAL_SUB_KEY = 'proptrack_broker_subscription_v1';
 
 export const BROKER_PACKAGES: BrokerPackageOption[] = [
   {
@@ -41,10 +41,10 @@ export const BROKER_PACKAGES: BrokerPackageOption[] = [
     billingLabel: '15 days free activation',
     durationDays: 15,
     features: [
-      'Up to 200 active Seller & Buyer leads',
-      'Instant Smart Buyer–Seller matching',
-      'One-tap Call, WhatsApp chat & property share',
-      'JSON portfolio backup & restore',
+      'Up to 200+ active Seller & Buyer leads',
+      'Smart BHK, location & budget matching',
+      'One-tap Call, WhatsApp, Calendar & CSV export',
+      'JSON portfolio & reminder backup',
     ],
   },
   {
@@ -57,8 +57,8 @@ export const BROKER_PACKAGES: BrokerPackageOption[] = [
     features: [
       'Full Sell, Rent & Buy portfolio workspace',
       'Unlimited Smart Matches & WhatsApp pitch templates',
-      'Google Cloud Sync across phone & desktop',
-      'Priority JSON backup & vCard phone book import',
+      'Follow-up timeline & commission tracker',
+      'Owner-verified UPI activation & cloud sync',
     ],
   },
   {
@@ -73,7 +73,7 @@ export const BROKER_PACKAGES: BrokerPackageOption[] = [
       'Everything in the 6 Months Broker Plan',
       'Full 365-day uninterrupted cloud sync access',
       'Lowest effective monthly rate at ₹183/mo',
-      'Full export & restore portability anytime',
+      'Full CSV, JSON & reminder portability anytime',
     ],
   },
 ];
@@ -93,24 +93,13 @@ function toMillis(val: unknown, fallback: number): number {
   return fallback;
 }
 
-function loadLocalSubscription(): BrokerSubscription | null {
-  try {
-    const raw = localStorage.getItem(LOCAL_SUB_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as BrokerSubscription;
-    if (!parsed || !parsed.planId) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function saveLocalSubscription(sub: BrokerSubscription) {
-  try {
-    localStorage.setItem(LOCAL_SUB_KEY, JSON.stringify(sub));
-  } catch (err) {
-    console.error('Failed to save local subscription:', err);
-  }
+function resolveSubscriptionStatus(
+  rawStatus: unknown,
+  expiresAtMs: number,
+  now: number
+): SubscriptionStatus {
+  if (rawStatus === 'pending_verification') return 'pending_verification';
+  return expiresAtMs > now ? 'active' : 'expired';
 }
 
 export function useSubscription() {
@@ -137,7 +126,7 @@ export function useSubscription() {
     if (!authReady) return;
 
     if (!isCloudSynced || !user) {
-      setSubscription(loadLocalSubscription());
+      setSubscription(null);
       setLoading(false);
       return;
     }
@@ -160,7 +149,7 @@ export function useSubscription() {
             planLabel: String(data.planLabel || ''),
             priceINR: Number(data.priceINR) || 0,
             durationDays: Number(data.durationDays) || 15,
-            status: expiresAtMs > now ? 'active' : 'expired',
+            status: resolveSubscriptionStatus(data.status, expiresAtMs, now),
             trialUsed: Boolean(data.trialUsed),
             paymentRef: String(data.paymentRef || ''),
             payerUpiId: String(data.payerUpiId || ''),
@@ -305,31 +294,101 @@ export function useSubscription() {
     [isCloudSynced, isOwner, user]
   );
 
+  // Atomically verify a submitted UPI receipt AND activate the payer's paid plan (owner-only)
   const verifyPaymentReceipt = useCallback(
     async (paymentId: string) => {
       if (!isCloudSynced || !user || !isOwner) {
         throw new Error('Only the owner account can verify client payments.');
       }
+      const receipt = paymentReceipts.find((r) => r.id === paymentId);
+      if (!receipt) {
+        throw new Error('Payment receipt not found.');
+      }
+      const pkg =
+        BROKER_PACKAGES.find((p) => p.id === receipt.planId) || BROKER_PACKAGES[1];
+
       const docPath = `payments/${paymentId}`;
       try {
-        await updateDoc(doc(db, 'payments', paymentId), {
+        const subRef = doc(db, 'users', receipt.ownerId, 'subscription', 'current');
+        const subSnap = await getDoc(subRef);
+        const now = Date.now();
+        const existingData = subSnap.exists() ? subSnap.data() : null;
+        const existingExpires = existingData ? Number(existingData.expiresAtMs) || now : now;
+        const existingTrialUsed = Boolean(existingData?.trialUsed);
+        const baseMs = existingExpires > now ? existingExpires : now;
+        const nextExpiresAtMs = baseMs + pkg.durationDays * 24 * 60 * 60 * 1000;
+
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'payments', paymentId), {
           status: 'verified',
           verifiedAt: serverTimestamp(),
         });
+
+        const subPayload: Record<string, unknown> = {
+          planId: pkg.id,
+          planLabel: pkg.name,
+          priceINR: pkg.priceINR,
+          durationDays: pkg.durationDays,
+          status: 'active',
+          trialUsed: existingTrialUsed,
+          paymentRef: `UPI:${receipt.utrRef}`.slice(0, PAYMENT_LIMITS.UTR_MAX),
+          payerUpiId: receipt.payerUpiId,
+          ownerId: receipt.ownerId,
+          expiresAtMs: nextExpiresAtMs,
+          activatedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (!existingData) {
+          subPayload.createdAt = serverTimestamp();
+        }
+        batch.set(subRef, subPayload, { merge: Boolean(existingData) });
+
+        await batch.commit();
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, docPath);
       }
     },
-    [isCloudSynced, isOwner, user]
+    [isCloudSynced, isOwner, paymentReceipts, user]
   );
 
   const activatePackage = useCallback(
     async (pkg: BrokerPackageOption, options?: ActivatePackageOptions) => {
-      if (pkg.id === BrokerPlanId.TRIAL_15D && subscription?.trialUsed) {
-        throw new Error('The 15-day free trial has already been activated on this account.');
+      if (!isCloudSynced || !user) {
+        throw new Error('Sign in with Google first to activate or manage your broker plan.');
       }
 
-      const isPaid = pkg.id !== BrokerPlanId.TRIAL_15D;
+      if (pkg.id === BrokerPlanId.TRIAL_15D) {
+        if (subscription?.trialUsed) {
+          throw new Error('The 15-day free trial has already been activated on this account.');
+        }
+
+        const now = Date.now();
+        const expiresAtMs = now + pkg.durationDays * 24 * 60 * 60 * 1000;
+        const docPath = `users/${user.uid}/subscription/current`;
+        const subRef = doc(db, 'users', user.uid, 'subscription', 'current');
+        try {
+          await setDoc(subRef, {
+            planId: pkg.id,
+            planLabel: pkg.name,
+            priceINR: 0,
+            durationDays: 15,
+            status: 'active',
+            trialUsed: true,
+            paymentRef: '',
+            payerUpiId: '',
+            ownerId: user.uid,
+            expiresAtMs,
+            activatedAt: serverTimestamp(),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, docPath);
+        }
+        return;
+      }
+
+      // Paid plans require owner verification — never self-activate client-side!
       const cleanUtr = (options?.utrRef || '').trim().slice(0, PAYMENT_LIMITS.UTR_MAX);
       const cleanPayerUpi = (options?.payerUpiId || '')
         .trim()
@@ -337,103 +396,88 @@ export function useSubscription() {
       const paymentApp: UpiPaymentChannel =
         options?.paymentApp === 'Google Pay' ? 'Google Pay' : 'Any UPI App';
 
-      if (isPaid) {
-        if (!isCloudSynced || !user) {
-          throw new Error('Sign in with Google first to submit UPI payment and activate your plan.');
-        }
-        if (!ownerPaymentConfig?.upiId) {
-          throw new Error('Owner receiving UPI ID is not configured yet.');
-        }
-        if (
-          cleanPayerUpi.length < PAYMENT_LIMITS.UPI_MIN ||
-          !PAYMENT_LIMITS.UPI_VPA_PATTERN.test(cleanPayerUpi)
-        ) {
-          throw new Error('Enter your valid Google Pay / UPI ID (e.g., yourname@okaxis).');
-        }
-        if (cleanUtr.length < PAYMENT_LIMITS.UTR_MIN) {
-          throw new Error('Enter your UPI UTR / transaction reference number (min 6 characters).');
-        }
+      if (!ownerPaymentConfig?.upiId) {
+        throw new Error('Owner receiving UPI ID is not configured yet.');
+      }
+      if (
+        cleanPayerUpi.length < PAYMENT_LIMITS.UPI_MIN ||
+        !PAYMENT_LIMITS.UPI_VPA_PATTERN.test(cleanPayerUpi)
+      ) {
+        throw new Error('Enter your valid Google Pay / UPI ID (e.g., yourname@okaxis).');
+      }
+      if (cleanUtr.length < PAYMENT_LIMITS.UTR_MIN) {
+        throw new Error('Enter your UPI UTR / transaction reference number (min 6 characters).');
       }
 
-      const now = Date.now();
-      const baseMs =
-        subscription && subscription.expiresAtMs > now && isPaid
-          ? subscription.expiresAtMs
-          : now;
-      const expiresAtMs = baseMs + pkg.durationDays * 24 * 60 * 60 * 1000;
-      const nextTrialUsed =
-        Boolean(subscription?.trialUsed) || pkg.id === BrokerPlanId.TRIAL_15D;
-      const cleanPaymentRef = isPaid ? `UPI:${cleanUtr}`.slice(0, PAYMENT_LIMITS.UTR_MAX) : '';
+      const cleanPaymentRef = `UPI:${cleanUtr}`.slice(0, PAYMENT_LIMITS.UTR_MAX);
 
-      if (isCloudSynced && user) {
-        if (isPaid && ownerPaymentConfig?.upiId) {
-          try {
-            await addDoc(collection(db, 'payments'), {
-              ownerId: user.uid,
-              clientEmail: (user.email || '').slice(0, 160),
-              clientName: (user.displayName || user.email || 'Client').slice(0, 120),
+      try {
+        await addDoc(collection(db, 'payments'), {
+          ownerId: user.uid,
+          clientEmail: (user.email || '').slice(0, 160),
+          clientName: (user.displayName || user.email || 'Client').slice(0, 120),
+          planId: pkg.id,
+          planLabel: pkg.name,
+          amountINR: pkg.priceINR,
+          payerUpiId: cleanPayerUpi,
+          ownerUpiId: ownerPaymentConfig.upiId,
+          paymentApp,
+          utrRef: cleanUtr,
+          status: 'submitted',
+          createdAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, 'payments');
+      }
+
+      const docPath = `users/${user.uid}/subscription/current`;
+      const subRef = doc(db, 'users', user.uid, 'subscription', 'current');
+      try {
+        if (subscription) {
+          // Preserve existing expiresAtMs and activatedAt until owner verifies payment
+          await setDoc(
+            subRef,
+            {
               planId: pkg.id,
               planLabel: pkg.name,
-              amountINR: pkg.priceINR,
+              priceINR: pkg.priceINR,
+              durationDays: pkg.durationDays,
+              status: 'pending_verification',
+              paymentRef: cleanPaymentRef,
               payerUpiId: cleanPayerUpi,
-              ownerUpiId: ownerPaymentConfig.upiId,
-              paymentApp,
-              utrRef: cleanUtr,
-              status: 'submitted',
-              createdAt: serverTimestamp(),
-            });
-          } catch (error) {
-            handleFirestoreError(error, OperationType.CREATE, 'payments');
-          }
-        }
-
-        const docPath = `users/${user.uid}/subscription/current`;
-        const subRef = doc(db, 'users', user.uid, 'subscription', 'current');
-        try {
-          const payload: Record<string, unknown> = {
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        } else {
+          // No prior trial/sub: set expiresAtMs to now (no free active days before approval)
+          await setDoc(subRef, {
             planId: pkg.id,
             planLabel: pkg.name,
             priceINR: pkg.priceINR,
             durationDays: pkg.durationDays,
-            status: 'active',
-            trialUsed: nextTrialUsed,
+            status: 'pending_verification',
+            trialUsed: false,
             paymentRef: cleanPaymentRef,
             payerUpiId: cleanPayerUpi,
             ownerId: user.uid,
-            expiresAtMs,
+            expiresAtMs: Date.now() - 1000,
             activatedAt: serverTimestamp(),
+            createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-          };
-          if (!subscription) {
-            payload.createdAt = serverTimestamp();
-          }
-          await setDoc(subRef, payload, { merge: Boolean(subscription) });
-        } catch (error) {
-          handleFirestoreError(error, OperationType.WRITE, docPath);
+          });
         }
-      } else {
-        const nextSub: BrokerSubscription = {
-          planId: pkg.id,
-          planLabel: pkg.name,
-          priceINR: pkg.priceINR,
-          durationDays: pkg.durationDays,
-          status: 'active',
-          trialUsed: nextTrialUsed,
-          paymentRef: cleanPaymentRef,
-          payerUpiId: cleanPayerUpi,
-          activatedAtMs: now,
-          expiresAtMs,
-        };
-        saveLocalSubscription(nextSub);
-        setSubscription(nextSub);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, docPath);
       }
     },
     [isCloudSynced, ownerPaymentConfig, subscription, user]
   );
 
-  const daysRemaining = subscription
-    ? Math.max(0, Math.ceil((subscription.expiresAtMs - Date.now()) / (24 * 60 * 60 * 1000)))
-    : 0;
+  const daysRemaining =
+    subscription && subscription.status === 'active'
+      ? Math.max(0, Math.ceil((subscription.expiresAtMs - Date.now()) / (24 * 60 * 60 * 1000)))
+      : 0;
 
   return {
     subscription,

@@ -67,6 +67,8 @@ export function useClients() {
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [localDraftCount, setLocalDraftCount] = useState(0);
+  const [pageLimit, setPageLimit] = useState(50);
+  const [hasMore, setHasMore] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
@@ -84,6 +86,7 @@ export function useClients() {
     if (!isCloudSynced || !user) {
       const local = loadLocalClients();
       setClients([]);
+      setHasMore(false);
       setLocalDraftCount(local.length);
       setLoading(false);
       return;
@@ -96,7 +99,7 @@ export function useClients() {
     const clientsQuery = query(
       collection(db, 'users', user.uid, 'clients'),
       where('ownerId', '==', user.uid),
-      limit(200)
+      limit(pageLimit)
     );
 
     const unsubscribe = onSnapshot(
@@ -126,6 +129,9 @@ export function useClients() {
               ? data.status
               : LeadStatus.ACTIVE,
             notes: String(data.notes ?? ''),
+            commissionAmount: Number(data.commissionAmount) || 0,
+            photoUrl: String(data.photoUrl ?? ''),
+            mapUrl: String(data.mapUrl ?? ''),
             ownerId: String(data.ownerId ?? user.uid),
             createdAtMs: toMillis(data.createdAt, now),
             updatedAtMs: toMillis(data.updatedAt, now),
@@ -133,6 +139,7 @@ export function useClients() {
         });
         docs.sort((a, b) => b.createdAtMs - a.createdAtMs);
         setClients(docs);
+        setHasMore(snapshot.docs.length >= pageLimit);
         setLoading(false);
       },
       (error) => {
@@ -142,7 +149,11 @@ export function useClients() {
     );
 
     return unsubscribe;
-  }, [authReady, isCloudSynced, user]);
+  }, [authReady, isCloudSynced, pageLimit, user]);
+
+  const loadMoreClients = useCallback(() => {
+    setPageLimit((prev) => prev + 50);
+  }, []);
 
   const createClient = useCallback(
     async (values: ClientFormValues) => {
@@ -326,6 +337,8 @@ export function useClients() {
     isCloudSynced,
     clients,
     loading,
+    hasMore,
+    loadMoreClients,
     localDraftCount,
     createClient,
     updateClient,

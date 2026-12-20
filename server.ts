@@ -9,7 +9,18 @@ const DIST_DIR = path.resolve(process.cwd(), 'dist');
 
 async function createAppServer(): Promise<void> {
   const app = express();
+  app.disable('x-powered-by');
   const httpServer = http.createServer(app);
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (process.env.NODE_ENV === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
   app.use(express.json({ limit: '64kb' }));
 
   app.all('/api/*', (_req, res) => {
@@ -32,10 +43,19 @@ async function createAppServer(): Promise<void> {
                 const normalizedId = id.replace(/\\/g, '/').split('?')[0];
                 if (normalizedId.endsWith('/vite/dist/client/client.mjs')) {
                   return {
-                    code: code.replace(
-                      'transport.connect(createHMRHandler(handleMessage));',
-                      '/* HMR disabled: WebSocket connect skipped */'
-                    ),
+                    code: code
+                      .replace(
+                        'transport.connect(createHMRHandler(handleMessage));',
+                        '/* HMR disabled: WebSocket connect skipped */'
+                      )
+                      .replace(
+                        'else throw new SendBeforeConnectError("send was called before connect");',
+                        'else return; /* HMR disabled: no-op send */'
+                      )
+                      .replace(
+                        'else throw new SendBeforeConnectError("invoke was called before connect");',
+                        'else return; /* HMR disabled: no-op invoke */'
+                      ),
                     map: null,
                   };
                 }
@@ -48,7 +68,8 @@ async function createAppServer(): Promise<void> {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(DIST_DIR, { dotfiles: 'allow' }));
+    app.use('/.well-known', express.static(path.join(DIST_DIR, '.well-known'), { dotfiles: 'allow' }));
+    app.use(express.static(DIST_DIR, { dotfiles: 'deny' }));
     app.get('*', (_req, res) => {
       const indexFile = path.join(DIST_DIR, 'index.html');
       if (!fs.existsSync(indexFile)) {

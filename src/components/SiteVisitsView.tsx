@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   BellOff,
+  Calendar,
   CalendarClock,
   CalendarPlus,
   CheckCircle2,
+  Download,
   MapPin,
   MessageCircle,
   Pencil,
@@ -15,7 +17,10 @@ import {
 import {
   buildBrokerWhatsAppDigestUrl,
   buildBrokerWhatsAppReminderUrl,
+  buildGoogleCalendarVisitUrl,
+  buildTelHref,
   buildWhatsAppVisitReminderUrl,
+  downloadVisitICS,
   formatVisitDateTime,
   getReminderTimingState,
 } from '../lib/crmUtils';
@@ -28,6 +33,8 @@ import {
 interface SiteVisitsViewProps {
   reminders: SiteVisitReminder[];
   hasClients: boolean;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
   alertsEnabled: boolean;
   brokerWhatsapp: string;
   autoPromptBrokerWhatsapp: boolean;
@@ -46,6 +53,8 @@ type ReminderFilter = 'pending' | 'completed' | 'all';
 export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
   reminders,
   hasClients,
+  hasMore = false,
+  onLoadMore,
   alertsEnabled,
   brokerWhatsapp,
   autoPromptBrokerWhatsapp,
@@ -456,7 +465,7 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100">
                   <a
-                    href={`tel:${reminder.clientPhone}`}
+                    href={buildTelHref(reminder.clientPhone)}
                     className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
                     <Phone className="w-3.5 h-3.5 text-indigo-600" />
@@ -491,6 +500,28 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                     <MessageCircle className="w-3.5 h-3.5" />
                     <span>Client WA</span>
                   </a>
+                  <a
+                    href={buildGoogleCalendarVisitUrl(reminder)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Add to Google Calendar"
+                    className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Google Cal</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadVisitICS(reminder);
+                      onToast('Calendar reminder (.ics) downloaded.');
+                    }}
+                    title="Download .ics calendar alarm"
+                    className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5 text-slate-600" />
+                    <span>.ics</span>
+                  </button>
 
                   {isPending && (
                     <>
@@ -527,6 +558,18 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
               </article>
             );
           })}
+
+          {hasMore && onLoadMore && (
+            <div className="pt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={onLoadMore}
+                className="px-5 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors"
+              >
+                Load More Reminders
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

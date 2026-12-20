@@ -12,6 +12,7 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   auth,
@@ -59,6 +60,8 @@ export function useReminders() {
   const [authReady, setAuthReady] = useState(false);
   const [reminders, setReminders] = useState<SiteVisitReminder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pageLimit, setPageLimit] = useState(50);
+  const [hasMore, setHasMore] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
@@ -75,6 +78,7 @@ export function useReminders() {
 
     if (!isCloudSynced || !user) {
       setReminders([]);
+      setHasMore(false);
       setLoading(false);
       return;
     }
@@ -84,7 +88,7 @@ export function useReminders() {
     const remindersQuery = query(
       collection(db, 'users', user.uid, 'reminders'),
       where('ownerId', '==', user.uid),
-      limit(200)
+      limit(pageLimit)
     );
 
     const unsubscribe = onSnapshot(
@@ -117,6 +121,7 @@ export function useReminders() {
         });
         docs.sort((a, b) => a.visitAtMs - b.visitAtMs);
         setReminders(docs);
+        setHasMore(snapshot.docs.length >= pageLimit);
         setLoading(false);
       },
       (error) => {
@@ -126,7 +131,11 @@ export function useReminders() {
     );
 
     return unsubscribe;
-  }, [authReady, isCloudSynced, user]);
+  }, [authReady, isCloudSynced, pageLimit, user]);
+
+  const loadMoreReminders = useCallback(() => {
+    setPageLimit((prev) => prev + 50);
+  }, []);
 
   const createReminder = useCallback(
     async (input: SiteVisitReminderInput) => {
@@ -229,6 +238,71 @@ export function useReminders() {
     [isCloudSynced, user]
   );
 
+  const restoreReminders = useCallback(
+    async (
+      records: Array<Partial<SiteVisitReminderInput> & { status?: SiteVisitReminderStatus }>
+    ): Promise<number> => {
+      if (!isCloudSynced || !user || records.length === 0) return 0;
+
+      const existingKeys = new Set(
+        reminders.map((r) => `${r.clientName.toLowerCase().trim()}|${r.visitAtMs}`)
+      );
+
+      const path = `users/${user.uid}/reminders`;
+      try {
+        const colRef = collection(db, 'users', user.uid, 'reminders');
+        const batch = writeBatch(db);
+        let count = 0;
+
+        for (const raw of records) {
+          if (raw.status === 'completed' || raw.status === 'cancelled') {
+            continue;
+          }
+          const sanitized = sanitizeReminderInput({
+            clientId: raw.clientId || 'restored',
+            clientName: raw.clientName || '',
+            clientPhone: raw.clientPhone || '',
+            clientRole:
+              raw.clientRole === ClientRole.BUYER ? ClientRole.BUYER : ClientRole.SELLER,
+            propertyLocation: raw.propertyLocation || '',
+            visitAtMs: Number(raw.visitAtMs) || 0,
+            note: raw.note || '',
+          });
+          if (
+            !sanitized.clientName ||
+            sanitized.clientPhone.length < CLIENT_LIMITS.PHONE_MIN ||
+            !sanitized.propertyLocation ||
+            !Number.isFinite(raw.visitAtMs) ||
+            Number(raw.visitAtMs) <= 0
+          ) {
+            continue;
+          }
+          const key = `${sanitized.clientName.toLowerCase().trim()}|${sanitized.visitAtMs}`;
+          if (existingKeys.has(key)) continue;
+
+          batch.set(doc(colRef), {
+            ...sanitized,
+            status: 'pending',
+            ownerId: user.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          existingKeys.add(key);
+          count++;
+        }
+
+        if (count > 0) {
+          await batch.commit();
+        }
+        return count;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, path);
+        return 0;
+      }
+    },
+    [isCloudSynced, reminders, user]
+  );
+
   const pendingReminders = useMemo(
     () => reminders.filter((r) => r.status === 'pending'),
     [reminders]
@@ -238,9 +312,12 @@ export function useReminders() {
     reminders,
     pendingReminders,
     loading,
+    hasMore,
+    loadMoreReminders,
     createReminder,
     rescheduleReminder,
     updateReminderStatus,
     removeReminder,
+    restoreReminders,
   };
 }

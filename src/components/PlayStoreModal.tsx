@@ -1,5 +1,5 @@
-import React from 'react';
-import { CheckCircle2, Copy, Download, ExternalLink, Smartphone, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Copy, Download, ExternalLink, Smartphone, X } from 'lucide-react';
 
 interface PlayStoreModalProps {
   isOpen: boolean;
@@ -16,6 +16,30 @@ export const PlayStoreModal: React.FC<PlayStoreModalProps> = ({
   onClose,
   onToast,
 }) => {
+  const [shaStatus, setShaStatus] = useState<'checking' | 'placeholder' | 'configured'>('checking');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setShaStatus('checking');
+    fetch('/.well-known/assetlinks.json', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.text() : ''))
+      .then((text) => {
+        if (cancelled) return;
+        if (!text || text.includes('REPLACE_WITH_GOOGLE_PLAY_APP_SIGNING_SHA256_FINGERPRINT')) {
+          setShaStatus('placeholder');
+        } else {
+          setShaStatus('configured');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setShaStatus('placeholder');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleCopy = async (text: string, label: string) => {
@@ -103,8 +127,19 @@ export const PlayStoreModal: React.FC<PlayStoreModalProps> = ({
               </div>
               <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-slate-800 font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Digital Asset Links (/.well-known/assetlinks.json)</span>
+                  {shaStatus === 'configured' ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  )}
+                  <span>
+                    Digital Asset Links{' '}
+                    {shaStatus === 'placeholder'
+                      ? '(Needs Play SHA-256)'
+                      : shaStatus === 'configured'
+                      ? '(SHA-256 Configured)'
+                      : '(Checking...)'}
+                  </span>
                 </span>
                 <a
                   href="/.well-known/assetlinks.json"
