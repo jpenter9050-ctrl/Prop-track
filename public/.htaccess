@@ -1,13 +1,25 @@
 Options -Indexes -MultiViews +SymLinksIfOwnerMatch
 DirectoryIndex index.html
 
+<IfModule mod_mime.c>
+  AddType text/markdown;charset=utf-8 .md
+  AddType text/plain;charset=utf-8 .txt
+  AddType application/xml;charset=utf-8 .xml
+</IfModule>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
 
-  # Pass through index.html and API routes directly
+  # Serve clean Markdown when an AI agent requests text/markdown on the homepage
+  RewriteCond %{REQUEST_URI} ^/$
+  RewriteCond %{HTTP_ACCEPT} text/markdown [NC]
+  RewriteRule ^$ /index.md [L,T=text/markdown;charset=utf-8]
+
+  # Pass through index.html, discovery files, and API routes directly
   RewriteRule ^index\.html$ - [L]
-  RewriteCond %{REQUEST_URI} ^/api/
+  RewriteRule ^(robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|index\.md)$ - [L]
+  RewriteCond %{REQUEST_URI} ^/(\.well-known|api)/
   RewriteRule ^ - [L]
 
   # Route missing client paths cleanly to index.html
@@ -18,7 +30,16 @@ DirectoryIndex index.html
 </IfModule>
 
 <IfModule mod_headers.c>
+  Header set Content-Signal "search=yes, ai-input=yes, ai-train=no"
+  Header add Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\", </index.md>; rel=\"alternate\"; type=\"text/markdown\", </.well-known/api-catalog>; rel=\"api-catalog\"; type=\"application/linkset+json\""
+
   <FilesMatch "\.(html)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header append Vary "Accept"
   </FilesMatch>
+
+  <Files "api-catalog">
+    ForceType application/linkset+json
+    Header set Content-Type "application/linkset+json; charset=utf-8"
+  </Files>
 </IfModule>

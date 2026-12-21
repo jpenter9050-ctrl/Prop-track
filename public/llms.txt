@@ -1,0 +1,33 @@
+# PropTrack — Real Estate Broker CRM
+
+> Cloud-synced CRM and installable Android/web app for Indian real estate brokers to manage property sellers, buyers, smart BHK buyer-seller matches, site visit reminders, WhatsApp sharing, follow-up timelines, and deal commissions.
+
+PropTrack (`https://prop.bookflats.in`) is a private, multi-tenant web application (PWA) built for real estate brokers. Client leads, follow-up notes, site visit reminders, and payment receipts are isolated per broker behind verified Google Sign-In.
+
+## Key Capabilities
+
+- **Lead Management**: Organize Seller and Buyer leads for Apartments, Villas, Plots, and Commercial properties with Sell, Rent, and Buy deal types, pricing, status tracking (`Active`, `Negotiating`, `Closed`), commission tracking, photo links, and map links.
+- **Smart Buyer-Seller Matching**: Automatically matches compatible buyers and sellers by property type, location, BHK configuration, and budget (including stretch-budget scoring).
+- **Site Visit Reminders & Calendar Sync**: Schedule visits with WhatsApp reminders for the broker, plus one-tap Google Calendar links and downloadable `.ics` calendar alarms.
+- **Follow-Up Timeline**: Log timestamped calls, visits, WhatsApp messages, and notes per client.
+- **Backup & Export**: Export leads to CSV and back up or restore leads and pending reminders via JSON.
+- **Cloud Sync & Offline-Ready PWA**: Installable on Android and desktop browsers with real-time cloud synchronization.
+
+## Pricing (INR)
+
+- **15-Day Free Trial**: ₹0 (one-time trial per account)
+- **6-Month Pro Plan**: ₹1,200 / 180 days
+- **1-Year Pro Plan**: ₹2,200 / 365 days
+
+## Machine-Readable Documentation
+
+- [Markdown Overview](https://prop.bookflats.in/index.md): Concise Markdown version of the main page (also returned when requesting `/` with `Accept: text/markdown`).
+- [Full Documentation for LLMs](https://prop.bookflats.in/llms-full.txt): Detailed feature descriptions, workflows, security architecture, and FAQs.
+- [Sitemap](https://prop.bookflats.in/sitemap.xml): XML sitemap of public URLs.
+- [API & Resource Catalog](https://prop.bookflats.in/.well-known/api-catalog): RFC 9727 linkset listing public machine-readable resources.
+- [Digital Asset Links](https://prop.bookflats.in/.well-known/assetlinks.json): Android app verification metadata for `com.proptrack.crm`.
+
+## Access & Data Policy
+
+- Authentication is required (Google Sign-In with verified email) to create, read, or update broker records.
+- PropTrack does not expose public unauthenticated REST endpoints containing customer or property lead data.

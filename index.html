@@ -6,8 +6,23 @@
     <title>PropTrack — Real Estate Broker CRM</title>
     <meta
       name="description"
-      content="Manage property sellers, buyers, and smart buyer-seller matches with instant WhatsApp sharing and cloud sync."
+      content="Manage property sellers, buyers, smart BHK matches, and site visit reminders with instant WhatsApp sharing and cloud sync in PropTrack."
     />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://prop.bookflats.in/" />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="/index.md"
+      title="PropTrack Markdown Overview"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="/llms.txt"
+      title="PropTrack LLMs Summary"
+    />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <meta name="theme-color" content="#4f46e5" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -16,13 +31,90 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:site_name" content="PropTrack" />
+    <meta property="og:url" content="https://prop.bookflats.in/" />
+    <meta property="og:locale" content="en_IN" />
     <meta property="og:title" content="PropTrack — Real Estate Broker CRM" />
     <meta
       property="og:description"
-      content="Manage property sellers, buyers, and smart buyer-seller matches with instant WhatsApp sharing and cloud sync."
+      content="Manage property sellers, buyers, smart BHK matches, and site visit reminders with instant WhatsApp sharing and cloud sync in PropTrack."
     />
+    <meta property="og:image" content="https://prop.bookflats.in/pwa-512x512.png" />
+    <meta property="og:image:alt" content="PropTrack Real Estate Broker CRM logo" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="PropTrack — Real Estate Broker CRM" />
+    <meta
+      name="twitter:description"
+      content="Manage property sellers, buyers, smart BHK matches, and site visit reminders with instant WhatsApp sharing and cloud sync in PropTrack."
+    />
+    <meta name="twitter:image" content="https://prop.bookflats.in/pwa-512x512.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "PropTrack",
+            "alternateName": "PropTrack — Real Estate Broker CRM",
+            "url": "https://prop.bookflats.in/",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web, Android",
+            "description": "Manage property sellers, buyers, smart BHK buyer-seller matches, site visit reminders, WhatsApp sharing, follow-up timelines, and commissions with real-time cloud sync.",
+            "image": "https://prop.bookflats.in/pwa-512x512.png",
+            "offers": [
+              {
+                "@type": "Offer",
+                "name": "15-Day Free Trial",
+                "price": "0",
+                "priceCurrency": "INR"
+              },
+              {
+                "@type": "Offer",
+                "name": "Pro 6 Months",
+                "price": "1200",
+                "priceCurrency": "INR"
+              },
+              {
+                "@type": "Offer",
+                "name": "Pro 1 Year",
+                "price": "2200",
+                "priceCurrency": "INR"
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What is PropTrack?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "PropTrack is a cloud-synced Real Estate Broker CRM designed for managing property sellers, buyers, smart BHK matches, site visit reminders, WhatsApp follow-ups, and brokerage commissions."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can PropTrack be installed on Android?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. PropTrack is an installable Progressive Web App (PWA) prepared for Android Trusted Web Activity packaging (com.proptrack.crm)."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does PropTrack protect broker data?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Verified Google Sign-In is required to access the workspace, and database security rules strictly isolate each broker's leads, follow-ups, site visit reminders, and settings."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -31,7 +123,40 @@
     />
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
-    <div id="root"></div>
+    <div id="root">
+      <main class="mx-auto max-w-3xl px-6 py-12 text-slate-800">
+        <header>
+          <h1 class="text-2xl font-bold text-slate-900">PropTrack — Real Estate Broker CRM</h1>
+          <p class="mt-2 text-base text-slate-600">
+            Manage property sellers, buyers, smart BHK buyer-seller matches, site visit reminders,
+            follow-up timelines, and brokerage commissions with instant WhatsApp sharing and cloud sync.
+          </p>
+        </header>
+        <section class="mt-6">
+          <h2 class="text-lg font-semibold text-slate-900">Key Features</h2>
+          <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+            <li>Seller and Buyer lead management for Apartment, Villa, Plot, and Commercial properties.</li>
+            <li>Smart buyer-seller matching by property type, location, BHK configuration, and budget.</li>
+            <li>Site visit reminders with broker WhatsApp alerts, Google Calendar links, and .ics calendar alarms.</li>
+            <li>Append-only follow-up timeline, commission tracking, CSV export, and JSON backup/restore.</li>
+            <li>Strict per-broker privacy behind verified Google Sign-In.</li>
+          </ul>
+        </section>
+        <section class="mt-6">
+          <h2 class="text-lg font-semibold text-slate-900">Plans (INR)</h2>
+          <p class="mt-2 text-sm text-slate-700">
+            15-Day Free Trial (₹0), Pro 6 Months (₹1,200 / 180 days), and Pro 1 Year (₹2,200 / 365 days).
+          </p>
+        </section>
+        <nav class="mt-6 flex flex-wrap gap-4 text-sm text-indigo-700" aria-label="Machine-readable documentation">
+          <a href="/llms.txt">LLMs Summary</a>
+          <a href="/llms-full.txt">Full Documentation</a>
+          <a href="/index.md">Markdown Overview</a>
+          <a href="/sitemap.xml">Sitemap</a>
+          <a href="/.well-known/api-catalog">Resource Catalog</a>
+        </nav>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

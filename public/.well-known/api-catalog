@@ -1,0 +1,42 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://prop.bookflats.in/",
+      "describedby": [
+        {
+          "href": "https://prop.bookflats.in/llms.txt",
+          "type": "text/plain",
+          "title": "PropTrack LLMs Summary"
+        },
+        {
+          "href": "https://prop.bookflats.in/llms-full.txt",
+          "type": "text/plain",
+          "title": "PropTrack Full Documentation for AI Agents"
+        }
+      ],
+      "alternate": [
+        {
+          "href": "https://prop.bookflats.in/index.md",
+          "type": "text/markdown",
+          "title": "PropTrack Markdown Overview"
+        }
+      ],
+      "sitemap": [
+        {
+          "href": "https://prop.bookflats.in/sitemap.xml",
+          "type": "application/xml"
+        }
+      ]
+    },
+    {
+      "anchor": "https://prop.bookflats.in/",
+      "related": [
+        {
+          "href": "https://prop.bookflats.in/.well-known/assetlinks.json",
+          "type": "application/json",
+          "title": "Android Digital Asset Links for com.proptrack.crm"
+        }
+      ]
+    }
+  ]
+}
