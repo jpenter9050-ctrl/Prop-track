@@ -106,7 +106,7 @@
     },
     "BrokerSubscription": {
       "title": "BrokerSubscription",
-      "description": "Broker package subscription including 15-day free trial and 6-month / 1-year paid plans.",
+      "description": "Broker package subscription including 60-day free trial and 6-month / 1-year paid plans.",
       "type": "object",
       "properties": {
         "planId": {
@@ -126,7 +126,7 @@
         },
         "durationDays": {
           "type": "number",
-          "description": "Validity duration in days (15, 180, or 365)."
+          "description": "Validity duration in days (60, 180, or 365)."
         },
         "status": {
           "type": "string",
@@ -135,7 +135,7 @@
         },
         "trialUsed": {
           "type": "boolean",
-          "description": "Whether the 15-day free trial has been consumed."
+          "description": "Whether the 60-day free trial has been consumed."
         },
         "paymentRef": {
           "type": "string",

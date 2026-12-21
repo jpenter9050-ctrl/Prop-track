@@ -35,11 +35,11 @@ import {
 export const BROKER_PACKAGES: BrokerPackageOption[] = [
   {
     id: BrokerPlanId.TRIAL_15D,
-    name: '15-Day Free Trial',
+    name: '60-Day Free Trial',
     targetAudience: 'For new brokers evaluating PropTrack',
     priceINR: 0,
-    billingLabel: '15 days free activation',
-    durationDays: 15,
+    billingLabel: '60 days free activation',
+    durationDays: 60,
     features: [
       'Up to 200+ active Seller & Buyer leads',
       'Smart BHK, location & budget matching',
@@ -148,7 +148,7 @@ export function useSubscription() {
             planId: data.planId as BrokerPlanId,
             planLabel: String(data.planLabel || ''),
             priceINR: Number(data.priceINR) || 0,
-            durationDays: Number(data.durationDays) || 15,
+            durationDays: Number(data.durationDays) || 60,
             status: resolveSubscriptionStatus(data.status, expiresAtMs, now),
             trialUsed: Boolean(data.trialUsed),
             paymentRef: String(data.paymentRef || ''),
@@ -359,7 +359,7 @@ export function useSubscription() {
 
       if (pkg.id === BrokerPlanId.TRIAL_15D) {
         if (subscription?.trialUsed) {
-          throw new Error('The 15-day free trial has already been activated on this account.');
+          throw new Error('The 60-day free trial has already been activated on this account.');
         }
 
         const now = Date.now();
@@ -371,7 +371,7 @@ export function useSubscription() {
             planId: pkg.id,
             planLabel: pkg.name,
             priceINR: 0,
-            durationDays: 15,
+            durationDays: 60,
             status: 'active',
             trialUsed: true,
             paymentRef: '',

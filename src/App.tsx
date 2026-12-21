@@ -1033,7 +1033,7 @@ function CRMWorkspace() {
 
                       <div className="pt-4 border-t border-slate-100 text-xs text-slate-500 space-y-1.5">
                         <p>
-                          Includes a 15-day free trial and cloud sync across mobile and desktop.
+                          Includes a 60-day free trial and cloud sync across mobile and desktop.
                         </p>
                         {localDraftCount > 0 && (
                           <p className="text-indigo-700 font-medium font-mono tabular-nums">
@@ -1156,7 +1156,7 @@ function CRMWorkspace() {
                 {subscription?.status === 'pending_verification'
                   ? 'Your UPI payment is pending owner verification.'
                   : !subscription?.trialUsed
-                  ? 'Activate your 15-day free trial or choose 6 Months (₹1,200/-) · 1 Year (₹2,200).'
+                  ? 'Activate your 60-day free trial or choose 6 Months (₹1,200/-) · 1 Year (₹2,200).'
                   : 'Your trial has ended. Renew with 6 Months (₹1,200/-) or 1 Year (₹2,200).'}
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -1165,7 +1165,7 @@ function CRMWorkspace() {
                     type="button"
                     onClick={() => {
                       void activatePackage(BROKER_PACKAGES[0])
-                        .then(() => showToast('15-day free trial activated.'))
+                        .then(() => showToast('60-day free trial activated.'))
                         .catch((err) =>
                           showToast(
                             err instanceof Error ? err.message : 'Unable to activate trial.',
@@ -1175,7 +1175,7 @@ function CRMWorkspace() {
                     }}
                     className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors whitespace-nowrap"
                   >
-                    Activate 15-Day Free Trial
+                    Activate 60-Day Free Trial
                   </button>
                 )}
                 <button

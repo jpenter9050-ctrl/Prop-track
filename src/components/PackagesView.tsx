@@ -149,7 +149,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     setSubmitting(true);
     try {
       await onActivatePackage(pkg);
-      onToast('15-day free trial activated for your broker workspace.');
+      onToast('60-day free trial activated for your broker workspace.');
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Unable to activate trial.', true);
     } finally {
@@ -274,7 +274,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                 No Active Package
               </h2>
               <p className="text-xs text-slate-600">
-                Start with a 15-day free trial or pay via Google Pay / any UPI ID directly to the owner account.
+                Start with a 60-day free trial or pay via Google Pay / any UPI ID directly to the owner account.
               </p>
             </>
           )}
@@ -466,7 +466,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                       ? 'Trial Active'
                       : trialDisabled
                       ? 'Trial Already Used'
-                      : 'Activate 15-Day Free Trial'}
+                      : 'Activate 60-Day Free Trial'}
                   </button>
                 ) : (
                   <button

@@ -17,7 +17,7 @@ Manage property sellers, buyers, smart BHK buyer-seller matches, site visit remi
 
 ## Plans (INR)
 
-- **15-Day Free Trial**: ₹0 (one-time per account)
+- **60-Day Free Trial**: ₹0 (one-time per account)
 - **6-Month Pro Plan**: ₹1,200 (180 days)
 - **1-Year Pro Plan**: ₹2,200 (365 days)
 

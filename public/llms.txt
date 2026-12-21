@@ -15,7 +15,7 @@ PropTrack (`https://prop.bookflats.in`) is a private, multi-tenant web applicati
 
 ## Pricing (INR)
 
-- **15-Day Free Trial**: ₹0 (one-time trial per account)
+- **60-Day Free Trial**: ₹0 (one-time trial per account)
 - **6-Month Pro Plan**: ₹1,200 / 180 days
 - **1-Year Pro Plan**: ₹2,200 / 365 days
 

@@ -40,7 +40,7 @@ Real estate brokers frequently juggle dozens of seller listings, buyer requireme
 
 | Plan | Price | Duration | Notes |
 | --- | --- | --- | --- |
-| 15-Day Free Trial | ₹0 | 15 days | One-time trial per verified Google account |
+| 60-Day Free Trial | ₹0 | 60 days | One-time trial per verified Google account |
 | Pro 6 Months | ₹1,200 | 180 days | Full CRM access via owner-verified UPI payment |
 | Pro 1 Year | ₹2,200 | 365 days | Full CRM access via owner-verified UPI payment |
 

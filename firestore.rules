@@ -309,10 +309,10 @@ service cloud.firestore {
     function isSelfFreeTrialCreate(data) {
       return data.planId == 'trial_15d'
         && data.priceINR == 0
-        && data.durationDays == 15
+        && data.durationDays == 60
         && data.status == 'active'
         && data.trialUsed == true
-        && data.expiresAtMs <= request.time.toMillis() + 16 * 86400000;
+        && data.expiresAtMs <= request.time.toMillis() + 61 * 86400000;
     }
 
     function isValidPaidPlanPricing(planId, amount, durationDays) {
