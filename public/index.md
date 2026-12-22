@@ -21,6 +21,13 @@ Manage property sellers, buyers, smart BHK buyer-seller matches, site visit remi
 - **6-Month Pro Plan**: ₹1,200 (180 days)
 - **1-Year Pro Plan**: ₹2,200 (365 days)
 
+## Legal & Support
+
+- [Privacy Policy](/privacy-policy)
+- [Terms of Service](/terms)
+- [Refund & Cancellation Policy](/refund-policy)
+- [Support & Contact](/support) — Email: jpenter9050@gmail.com · WhatsApp: +91 70392 49050
+
 ## Machine-Readable Resources
 
 - [LLMs Summary](/llms.txt)

@@ -63,6 +63,7 @@ export default defineConfig(() => {
             /^\/sitemap\.xml$/,
             /^\/llms(-full)?\.txt$/,
             /^\/index\.md$/,
+            /^\/(privacy-policy|terms|refund-policy|support)(\.html)?$/,
           ],
           runtimeCaching: [
             {

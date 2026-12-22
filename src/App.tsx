@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Trash2,
   Upload,
   Users,
   X,
@@ -32,6 +33,7 @@ import {
 import { ClientCard } from './components/ClientCard';
 import { ClientModal } from './components/ClientModal';
 import { ClientTable } from './components/ClientTable';
+import { DeleteAccountModal } from './components/DeleteAccountModal';
 import { DeleteModal } from './components/DeleteModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FollowUpDrawer } from './components/FollowUpDrawer';
@@ -58,7 +60,7 @@ import {
   getReminderTimingState,
   sanitizeClientPayload,
 } from './lib/crmUtils';
-import { signInWithGoogle, signOutBroker } from './lib/firebase';
+import { deleteBrokerAccount, signInWithGoogle, signOutBroker } from './lib/firebase';
 import {
   ActiveTab,
   ClientFormValues,
@@ -138,6 +140,7 @@ function CRMWorkspace() {
   const [deleteTarget, setDeleteTarget] = useState<ClientRecord | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [playStoreModalOpen, setPlayStoreModalOpen] = useState(false);
+  const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
 
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
   const [reminderClient, setReminderClient] = useState<ClientRecord | null>(null);
@@ -859,6 +862,20 @@ function CRMWorkspace() {
                 <Copy className="w-3.5 h-3.5" />
               </button>
             </div>
+
+            {!isOwner && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteAccountModalOpen(true);
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full py-1.5 px-2.5 rounded-lg border border-rose-200/80 bg-white hover:bg-rose-50 text-rose-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Account</span>
+              </button>
+            )}
           </>
         ) : (
           <div className="space-y-2.5">
@@ -1049,6 +1066,28 @@ function CRMWorkspace() {
           </div>
         </main>
 
+        <footer className="border-t border-slate-200 bg-white/80 px-4 py-4">
+          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="Legal and support">
+              <a href="/privacy-policy" className="hover:text-indigo-700 transition-colors">Privacy Policy</a>
+              <a href="/terms" className="hover:text-indigo-700 transition-colors">Terms</a>
+              <a href="/refund-policy" className="hover:text-indigo-700 transition-colors">Refund Policy</a>
+              <a href="/support" className="hover:text-indigo-700 transition-colors">Support</a>
+            </nav>
+            <span>
+              Support:{' '}
+              <a
+                href="https://wa.me/917039249050"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-slate-700 hover:text-indigo-700"
+              >
+                +91 70392 49050
+              </a>
+            </span>
+          </div>
+        </footer>
+
         <OfflineIndicator />
         {toastBanner}
       </div>
@@ -1129,6 +1168,30 @@ function CRMWorkspace() {
                 </button>
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('packages')}
+              className={`px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 border ${
+                activeTab === 'packages'
+                  ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+              aria-current={activeTab === 'packages' ? 'page' : undefined}
+            >
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Packages</span>
+              {subscription?.status === 'pending_verification' && (
+                <span className="hidden md:inline font-mono tabular-nums text-[11px] font-medium text-amber-700">
+                  · Pending
+                </span>
+              )}
+              {subscription?.status === 'active' && (
+                <span className="hidden md:inline font-mono tabular-nums text-[11px] font-medium text-emerald-700">
+                  · {daysRemaining}d
+                </span>
+              )}
+            </button>
 
             <button
               type="button"
@@ -1633,6 +1696,32 @@ function CRMWorkspace() {
             )}
           </section>
         </main>
+
+        <footer className="border-t border-slate-200 bg-white px-3 sm:px-6 lg:px-8 py-4 mt-auto">
+          <div className="max-w-[1320px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="Legal and support">
+              <a href="/privacy-policy" className="hover:text-indigo-700 transition-colors">Privacy Policy</a>
+              <a href="/terms" className="hover:text-indigo-700 transition-colors">Terms</a>
+              <a href="/refund-policy" className="hover:text-indigo-700 transition-colors">Refund Policy</a>
+              <a href="/support" className="hover:text-indigo-700 transition-colors">Support</a>
+            </nav>
+            <span>
+              © 2026 PropTrack ·{' '}
+              <a href="mailto:jpenter9050@gmail.com" className="hover:text-indigo-700 transition-colors">
+                jpenter9050@gmail.com
+              </a>{' '}
+              ·{' '}
+              <a
+                href="https://wa.me/917039249050"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-indigo-700 transition-colors"
+              >
+                WhatsApp +91 70392 49050
+              </a>
+            </span>
+          </div>
+        </footer>
       </div>
 
       {/* Modals */}
@@ -1684,6 +1773,20 @@ function CRMWorkspace() {
         isOpen={playStoreModalOpen}
         onClose={() => setPlayStoreModalOpen(false)}
         onToast={showToast}
+      />
+
+      <DeleteAccountModal
+        isOpen={deleteAccountModalOpen}
+        userEmail={user?.email || ''}
+        leadCount={clients.length}
+        reminderCount={reminders.length}
+        onBackupFirst={handleExportBackup}
+        onClose={() => setDeleteAccountModalOpen(false)}
+        onConfirmDelete={async (onProgress) => {
+          if (!user) throw new Error('Please sign in first.');
+          await deleteBrokerAccount(user, onProgress);
+          showToast('Your broker account and data have been permanently deleted.');
+        }}
       />
 
       <OfflineIndicator />

@@ -94,6 +94,24 @@ async function createAppServer(): Promise<void> {
     res.sendFile(mdFile);
   });
 
+  const legalPages: Record<string, string> = {
+    '/privacy-policy': 'privacy-policy.html',
+    '/terms': 'terms.html',
+    '/refund-policy': 'refund-policy.html',
+    '/support': 'support.html',
+  };
+  for (const [routePath, fileName] of Object.entries(legalPages)) {
+    app.get(routePath, (_req, res, next) => {
+      const htmlFile = resolvePublicFile(fileName);
+      if (!htmlFile) {
+        next();
+        return;
+      }
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.sendFile(htmlFile);
+    });
+  }
+
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'API route not found.' });
   });

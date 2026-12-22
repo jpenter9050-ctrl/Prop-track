@@ -74,6 +74,10 @@ No. All broker data is private and requires verified Google Sign-In. Public mach
 ## Public Resources
 
 - Homepage: https://prop.bookflats.in/
+- Privacy Policy: https://prop.bookflats.in/privacy-policy
+- Terms of Service: https://prop.bookflats.in/terms
+- Refund & Cancellation Policy: https://prop.bookflats.in/refund-policy
+- Support & Contact: https://prop.bookflats.in/support (Email: jpenter9050@gmail.com | WhatsApp: +91 70392 49050)
 - Markdown Overview: https://prop.bookflats.in/index.md
 - LLMs Summary: https://prop.bookflats.in/llms.txt
 - XML Sitemap: https://prop.bookflats.in/sitemap.xml

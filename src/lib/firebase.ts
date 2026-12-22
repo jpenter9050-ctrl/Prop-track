@@ -1,15 +1,25 @@
 import { initializeApp } from 'firebase/app';
 import {
+  deleteUser,
   getAuth,
   GoogleAuthProvider,
+  reauthenticateWithPopup,
   signInWithPopup,
   signOut,
   User,
 } from 'firebase/auth';
 import {
+  collection,
+  deleteDoc,
   doc,
+  DocumentReference,
   getDocFromServer,
+  getDocs,
   getFirestore,
+  limit,
+  query,
+  where,
+  writeBatch,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -38,6 +48,95 @@ export async function signInWithGoogle() {
 
 export async function signOutBroker() {
   return signOut(auth);
+}
+
+async function deleteRefsInBatches(refs: DocumentReference[]): Promise<void> {
+  const CHUNK_SIZE = 400;
+  for (let i = 0; i < refs.length; i += CHUNK_SIZE) {
+    const batch = writeBatch(db);
+    for (const ref of refs.slice(i, i + CHUNK_SIZE)) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+  }
+}
+
+export async function deleteBrokerAccount(
+  user: User,
+  onProgress?: (stage: string) => void
+): Promise<void> {
+  if (isOwnerAccount(user)) {
+    throw new Error('The platform owner account cannot be deleted from inside the app.');
+  }
+
+  const uid = user.uid;
+
+  // Re-authenticate BEFORE deleting any Firestore records so a cancelled/failed popup never wipes data.
+  onProgress?.('Confirming your Google sign-in...');
+  await reauthenticateWithPopup(user, googleProvider);
+
+  onProgress?.('Removing your clients and follow-up history...');
+  while (true) {
+    const clientsSnap = await getDocs(
+      query(collection(db, 'users', uid, 'clients'), where('ownerId', '==', uid), limit(200))
+    );
+    if (clientsSnap.empty) break;
+
+    const refsToDelete: DocumentReference[] = [];
+    for (const clientDoc of clientsSnap.docs) {
+      while (true) {
+        const followUpsSnap = await getDocs(
+          query(
+            collection(db, 'users', uid, 'clients', clientDoc.id, 'followUps'),
+            where('ownerId', '==', uid),
+            limit(400)
+          )
+        );
+        if (followUpsSnap.empty) break;
+        await deleteRefsInBatches(followUpsSnap.docs.map((d) => d.ref));
+      }
+      refsToDelete.push(clientDoc.ref);
+    }
+    await deleteRefsInBatches(refsToDelete);
+  }
+
+  onProgress?.('Removing site visit reminders...');
+  while (true) {
+    const remindersSnap = await getDocs(
+      query(collection(db, 'users', uid, 'reminders'), where('ownerId', '==', uid), limit(400))
+    );
+    if (remindersSnap.empty) break;
+    await deleteRefsInBatches(remindersSnap.docs.map((d) => d.ref));
+  }
+
+  onProgress?.('Removing account settings and plan record...');
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'settings', 'whatsapp'));
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code !== 'permission-denied' && code !== 'not-found') {
+      throw err;
+    }
+  }
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'subscription', 'current'));
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code !== 'permission-denied' && code !== 'not-found') {
+      throw err;
+    }
+  }
+
+  onProgress?.('Clearing local device storage...');
+  try {
+    localStorage.removeItem('proptrack_clients_v1');
+    localStorage.removeItem('proptrack_visit_alerts_enabled_v1');
+  } catch {
+    // Ignore storage errors in restricted browsing modes.
+  }
+
+  onProgress?.('Deleting login account...');
+  await deleteUser(user);
 }
 
 export enum OperationType {

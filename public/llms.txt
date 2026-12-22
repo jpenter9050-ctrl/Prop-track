@@ -27,6 +27,13 @@ PropTrack (`https://prop.bookflats.in`) is a private, multi-tenant web applicati
 - [API & Resource Catalog](https://prop.bookflats.in/.well-known/api-catalog): RFC 9727 linkset listing public machine-readable resources.
 - [Digital Asset Links](https://prop.bookflats.in/.well-known/assetlinks.json): Android app verification metadata for `com.proptrack.crm`.
 
+## Legal & Support
+
+- [Privacy Policy](https://prop.bookflats.in/privacy-policy)
+- [Terms of Service](https://prop.bookflats.in/terms)
+- [Refund & Cancellation Policy](https://prop.bookflats.in/refund-policy)
+- [Support & Contact](https://prop.bookflats.in/support) — Email: jpenter9050@gmail.com | WhatsApp: +91 70392 49050
+
 ## Access & Data Policy
 
 - Authentication is required (Google Sign-In with verified email) to create, read, or update broker records.

@@ -16,9 +16,10 @@ DirectoryIndex index.html
   RewriteCond %{HTTP_ACCEPT} text/markdown [NC]
   RewriteRule ^$ /index.md [L,T=text/markdown;charset=utf-8]
 
-  # Pass through index.html, discovery files, and API routes directly
+  # Pass through index.html, discovery files, legal pages, and API routes directly
   RewriteRule ^index\.html$ - [L]
-  RewriteRule ^(robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|index\.md)$ - [L]
+  RewriteRule ^(privacy-policy|terms|refund-policy|support)$ /$1.html [L]
+  RewriteRule ^(robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|index\.md|privacy-policy\.html|terms\.html|refund-policy\.html|support\.html)$ - [L]
   RewriteCond %{REQUEST_URI} ^/(\.well-known|api)/
   RewriteRule ^ - [L]
 
