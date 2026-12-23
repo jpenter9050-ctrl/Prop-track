@@ -1004,7 +1004,7 @@ function CRMWorkspace() {
             </div>
 
             <div className="lg:col-span-5 flex">
-              <section className="w-full bg-white rounded-xl border border-slate-200 p-6 sm:p-8 flex flex-col justify-between gap-6">
+              <section className="w-full bg-white rounded-xl border border-slate-200 p-5 sm:p-8 flex flex-col justify-between gap-6">
                 {isUnverifiedSignedIn ? (
                   <>
                     <div className="space-y-2">
@@ -1129,7 +1129,7 @@ function CRMWorkspace() {
               <div className="lg:hidden w-7 h-7 rounded-md bg-indigo-600 text-white flex items-center justify-center shrink-0">
                 <Building2 className="w-3.5 h-3.5" />
               </div>
-              <span className="font-bold tracking-tight text-slate-900 text-base lg:text-sm lg:font-medium lg:text-slate-400 whitespace-nowrap shrink-0">
+              <span className="hidden min-[400px]:inline font-bold tracking-tight text-slate-900 text-sm sm:text-base lg:text-sm lg:font-medium lg:text-slate-400 whitespace-nowrap shrink-0">
                 PropTrack
               </span>
               <span className="text-slate-300 hidden sm:inline">/</span>
@@ -1139,7 +1139,7 @@ function CRMWorkspace() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {activeTab !== 'matches' && activeTab !== 'reminders' && activeTab !== 'packages' && (
               <div className="hidden sm:flex items-center p-1 bg-slate-100 rounded-lg">
                 <button
@@ -1196,10 +1196,12 @@ function CRMWorkspace() {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="px-3 sm:px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 sm:gap-2 transition-colors whitespace-nowrap shrink-0"
+              className="px-2.5 sm:px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1 sm:gap-2 transition-colors whitespace-nowrap shrink-0"
+              aria-label="Add Client"
             >
-              <Plus className="w-4 h-4" />
-              <span>Add Client</span>
+              <Plus className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">Add Client</span>
+              <span className="sm:hidden">Add</span>
             </button>
           </div>
         </header>
@@ -1222,7 +1224,7 @@ function CRMWorkspace() {
                   ? 'Activate your 60-day free trial or choose 6 Months (₹1,200/-) · 1 Year (₹2,200).'
                   : 'Your trial has ended. Renew with 6 Months (₹1,200/-) or 1 Year (₹2,200).'}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
                 {!subscription?.trialUsed && subscription?.status !== 'pending_verification' && (
                   <button
                     type="button"
@@ -1236,7 +1238,7 @@ function CRMWorkspace() {
                           )
                         );
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                    className="flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors text-center"
                   >
                     Activate 60-Day Free Trial
                   </button>
@@ -1244,7 +1246,7 @@ function CRMWorkspace() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('packages')}
-                  className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium transition-colors whitespace-nowrap"
+                  className="flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium transition-colors text-center whitespace-nowrap"
                 >
                   View Plans
                 </button>
@@ -1291,10 +1293,10 @@ function CRMWorkspace() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
                     <a
                       href={buildTelHref(nextDue.clientPhone)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="px-3 py-2 sm:py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                     >
                       <Phone className="w-3.5 h-3.5 text-indigo-600" />
                       <span>Call</span>
@@ -1303,7 +1305,7 @@ function CRMWorkspace() {
                       href={buildBrokerWhatsAppReminderUrl(brokerWhatsapp, nextDue)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="px-3 py-2 sm:py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>My WhatsApp</span>
@@ -1312,7 +1314,7 @@ function CRMWorkspace() {
                       href={buildWhatsAppVisitReminderUrl(nextDue)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="px-3 py-2 sm:py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       <span>Client WA</span>
@@ -1320,7 +1322,7 @@ function CRMWorkspace() {
                     <button
                       type="button"
                       onClick={() => void handleCompleteReminder(nextDue.id)}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="px-3 py-2 sm:py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Done</span>
@@ -1328,7 +1330,7 @@ function CRMWorkspace() {
                     <button
                       type="button"
                       onClick={() => setActiveTab('reminders')}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap font-mono tabular-nums"
+                      className="col-span-2 sm:col-span-1 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap font-mono tabular-nums text-center"
                     >
                       View All ({dueVisitReminders.length})
                     </button>
@@ -1339,62 +1341,62 @@ function CRMWorkspace() {
 
           {/* KPI Summary Row */}
           {activeTab !== 'packages' && activeTab !== 'reminders' && (
-          <section className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-            <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-slate-500">Total Leads</p>
-                <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+          <section className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500 truncate">Total Leads</p>
+                <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
                   {clients.length}
                 </p>
               </div>
-              <Users className="w-5 h-5 text-slate-400" />
+              <Users className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 shrink-0" />
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-emerald-700">Sellers</p>
-                <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-emerald-700 truncate">Sellers</p>
+                <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
                   {sellersCount}
                 </p>
               </div>
-              <Home className="w-5 h-5 text-emerald-600" />
+              <Home className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-sky-700">Buyers</p>
-                <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-sky-700 truncate">Buyers</p>
+                <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
                   {buyersCount}
                 </p>
               </div>
-              <Search className="w-5 h-5 text-sky-600" />
+              <Search className="w-4 h-4 sm:w-5 sm:h-5 text-sky-600 shrink-0" />
             </div>
 
             <button
               type="button"
               onClick={() => setActiveTab('matches')}
-              className="bg-white rounded-xl border border-slate-200 hover:border-indigo-300 p-4 flex items-center justify-between text-left transition-colors"
+              className="bg-white rounded-xl border border-slate-200 hover:border-indigo-300 p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left transition-colors"
             >
-              <div>
-                <p className="text-xs font-medium text-indigo-700">Smart Matches</p>
-                <p className="text-2xl font-bold font-mono tabular-nums text-indigo-600 mt-1">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-indigo-700 truncate">Smart Matches</p>
+                <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-indigo-600 mt-1">
                   {smartMatches.length}
                 </p>
               </div>
-              <Handshake className="w-5 h-5 text-indigo-600" />
+              <Handshake className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 shrink-0" />
             </button>
 
-            <div className="col-span-2 lg:col-span-1 bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
+            <div className="col-span-2 lg:col-span-1 bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-emerald-700">Closed Brokerage</p>
-                <p className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1 truncate">
+                <p className="text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 mt-1 truncate">
                   {formatINR(closedCommissionStats.total)}
                 </p>
                 <p className="text-[11px] text-slate-500 font-mono tabular-nums">
                   {formatINR(closedCommissionStats.thisMonth)} this month
                 </p>
               </div>
-              <IndianRupee className="w-5 h-5 text-emerald-600 shrink-0" />
+              <IndianRupee className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
             </div>
           </section>
           )}
@@ -1446,12 +1448,12 @@ function CRMWorkspace() {
                     />
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                     <select
                       aria-label="Filter by transaction type"
                       value={dealFilter}
                       onChange={(e) => setDealFilter(e.target.value)}
-                      className="flex-1 sm:w-32 px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                      className="w-full sm:w-32 px-2.5 sm:px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                     >
                       <option value="all">Sell / Rent / Buy</option>
                       <option value={DealType.SELL}>Sell</option>
@@ -1463,7 +1465,7 @@ function CRMWorkspace() {
                       aria-label="Filter by property type"
                       value={typeFilter}
                       onChange={(e) => setTypeFilter(e.target.value)}
-                      className="flex-1 sm:w-32 px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                      className="w-full sm:w-32 px-2.5 sm:px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                     >
                       <option value="all">All Types</option>
                       <option value={PropertyType.APARTMENT}>Apartment</option>
@@ -1476,7 +1478,7 @@ function CRMWorkspace() {
                       aria-label="Filter by deal status"
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
-                      className="flex-1 sm:w-32 px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                      className={`${hasActiveFilters ? 'col-span-1' : 'col-span-2'} sm:w-32 w-full px-2.5 sm:px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500`}
                     >
                       <option value="all">All Status</option>
                       <option value={LeadStatus.ACTIVE}>Active</option>
@@ -1493,7 +1495,7 @@ function CRMWorkspace() {
                           setTypeFilter('all');
                           setStatusFilter('all');
                         }}
-                        className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 rounded-lg whitespace-nowrap"
+                        className="w-full sm:w-auto px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 rounded-lg whitespace-nowrap text-center"
                       >
                         Reset
                       </button>
@@ -1698,14 +1700,14 @@ function CRMWorkspace() {
         </main>
 
         <footer className="border-t border-slate-200 bg-white px-3 sm:px-6 lg:px-8 py-4 mt-auto">
-          <div className="max-w-[1320px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-            <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="Legal and support">
+          <div className="max-w-[1320px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 text-center sm:text-left">
+            <nav className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1" aria-label="Legal and support">
               <a href="/privacy-policy" className="hover:text-indigo-700 transition-colors">Privacy Policy</a>
               <a href="/terms" className="hover:text-indigo-700 transition-colors">Terms</a>
               <a href="/refund-policy" className="hover:text-indigo-700 transition-colors">Refund Policy</a>
               <a href="/support" className="hover:text-indigo-700 transition-colors">Support</a>
             </nav>
-            <span>
+            <span className="break-words">
               © 2026 PropTrack ·{' '}
               <a href="mailto:jpenter9050@gmail.com" className="hover:text-indigo-700 transition-colors">
                 jpenter9050@gmail.com
@@ -1715,7 +1717,7 @@ function CRMWorkspace() {
                 href="https://wa.me/917039249050"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-indigo-700 transition-colors"
+                className="hover:text-indigo-700 transition-colors whitespace-nowrap"
               >
                 WhatsApp +91 70392 49050
               </a>

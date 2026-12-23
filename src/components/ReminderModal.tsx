@@ -225,9 +225,9 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
       />
 
       <div className="relative w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-xl border border-slate-200 shadow-xl overflow-hidden">
-        <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
-          <h2 id="reminder-modal-title" className="text-base font-semibold text-slate-900 flex items-center gap-2">
-            <CalendarClock className="w-4 h-4 text-indigo-600" />
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+          <h2 id="reminder-modal-title" className="text-sm sm:text-base font-semibold text-slate-900 flex items-center gap-2 min-w-0 leading-snug">
+            <CalendarClock className="w-4 h-4 text-indigo-600 shrink-0" />
             <span>
               {savedSummary
                 ? 'Send Reminder to Your WhatsApp'
@@ -240,14 +240,14 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 flex items-center justify-center transition-colors"
+            className="w-8 h-8 shrink-0 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 flex items-center justify-center transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {savedSummary ? (
-          <div className="p-6 space-y-5">
+          <div className="p-4 sm:p-6 space-y-5">
             <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 space-y-1.5">
               <p className="text-xs font-semibold text-emerald-800">
                 Reminder saved in PropTrack
@@ -269,9 +269,9 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={onClose}
-                className="w-full py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                className="w-full py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 text-center leading-snug transition-colors"
               >
-                <Send className="w-4 h-4" />
+                <Send className="w-4 h-4 shrink-0" />
                 <span>
                   {brokerWhatsapp
                     ? `Send to My WhatsApp (${brokerWhatsapp})`
@@ -322,7 +322,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
             </div>
           </div>
         ) : (
-          <form onSubmit={(e) => void handleSubmit(e)} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+          <form onSubmit={(e) => void handleSubmit(e)} className="p-4 sm:p-6 space-y-4 max-h-[85vh] sm:max-h-[82vh] overflow-y-auto">
             {editingReminder ? (
               <div className="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
                 <p className="text-xs text-slate-500">Client</p>
@@ -370,32 +370,32 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 onChange={(e) => setVisitDateTime(e.target.value)}
                 className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
-              <div className="flex flex-wrap gap-1.5 mt-2">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 mt-2">
                 <button
                   type="button"
                   onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('1h')))}
-                  className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
+                  className="px-2.5 py-1.5 sm:py-1 text-xs font-medium text-center bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
                 >
                   In 1 Hour
                 </button>
                 <button
                   type="button"
                   onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('today_5pm')))}
-                  className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
+                  className="px-2.5 py-1.5 sm:py-1 text-xs font-medium text-center bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
                 >
                   Today 5:00 PM
                 </button>
                 <button
                   type="button"
                   onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('tomorrow_1030')))}
-                  className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
+                  className="px-2.5 py-1.5 sm:py-1 text-xs font-medium text-center bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
                 >
                   Tomorrow 10:30 AM
                 </button>
                 <button
                   type="button"
                   onClick={() => setVisitDateTime(toDateTimeLocalValue(getPresetMs('tomorrow_4pm')))}
-                  className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
+                  className="px-2.5 py-1.5 sm:py-1 text-xs font-medium text-center bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors whitespace-nowrap"
                 >
                   Tomorrow 4:00 PM
                 </button>
@@ -461,20 +461,20 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
               </span>
             </label>
 
-            <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-200">
+            <div className="pt-3 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 border-t border-slate-200">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
+                className="px-4 py-2 text-sm font-medium text-center text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting || (!editingReminder && !activeClient)}
-                className="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                className="px-4 sm:px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
               >
-                <Check className="w-4 h-4" />
+                <Check className="w-4 h-4 shrink-0" />
                 <span>{submitting ? 'Saving...' : 'Save Reminder'}</span>
               </button>
             </div>

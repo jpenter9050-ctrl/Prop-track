@@ -67,9 +67,9 @@ export const ClientCard: React.FC<ClientCardProps> = ({
     : null;
 
   return (
-    <article className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between gap-4 hover:border-slate-300 transition-colors">
+    <article className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4 hover:border-slate-300 transition-colors">
       <div className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-medium">
               <span className={roleColor}>{isSeller ? 'Seller' : 'Buyer'}</span>
@@ -97,7 +97,7 @@ export const ClientCard: React.FC<ClientCardProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
             <button
               type="button"
               onClick={() => onOpenFollowUps(client)}
@@ -144,7 +144,7 @@ export const ClientCard: React.FC<ClientCardProps> = ({
           </div>
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex items-baseline justify-between gap-3">
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap sm:flex-nowrap items-baseline justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-1.5 text-xs text-slate-600 min-w-0">
             <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span className="truncate">{client.location}</span>
@@ -243,30 +243,30 @@ export const ClientCard: React.FC<ClientCardProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-3 border-t border-slate-100">
         <a
           href={buildTelHref(client.phone)}
-          className="py-2 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+          className="py-2 px-1.5 sm:px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium flex items-center justify-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap"
         >
-          <Phone className="w-3.5 h-3.5 text-indigo-600" />
+          <Phone className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
           <span>Call</span>
         </a>
         <a
           href={buildWhatsAppChatUrl(client)}
           target="_blank"
           rel="noopener noreferrer"
-          className="py-2 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+          className="py-2 px-1.5 sm:px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium flex items-center justify-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap"
         >
-          <MessageCircle className="w-3.5 h-3.5" />
+          <MessageCircle className="w-3.5 h-3.5 shrink-0" />
           <span>Chat</span>
         </a>
         <a
           href={buildWhatsAppShareUrl(client)}
           target="_blank"
           rel="noopener noreferrer"
-          className="py-2 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+          className="py-2 px-1.5 sm:px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium flex items-center justify-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap"
         >
-          <Share2 className="w-3.5 h-3.5" />
+          <Share2 className="w-3.5 h-3.5 shrink-0" />
           <span>Share</span>
         </a>
       </div>

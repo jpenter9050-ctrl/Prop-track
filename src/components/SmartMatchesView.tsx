@@ -89,22 +89,22 @@ export const SmartMatchesView: React.FC<SmartMatchesViewProps> = ({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => onScheduleMatchVisit(buyer, seller)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="w-full sm:w-auto px-3.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                 >
-                  <CalendarPlus className="w-3.5 h-3.5 text-indigo-600" />
+                  <CalendarPlus className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                   <span>Remind Visit</span>
                 </button>
                 <a
                   href={buildWhatsAppPitchUrl(buyer, seller)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                  className="w-full sm:w-auto px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors text-center"
                 >
-                  <MessageCircle className="w-3.5 h-3.5" />
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{isRent ? 'Pitch Rental to Tenant' : 'Pitch Property to Buyer'}</span>
                 </a>
               </div>

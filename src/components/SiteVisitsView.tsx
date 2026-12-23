@@ -178,7 +178,7 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Header & Controls */}
-      <section className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-base font-semibold text-slate-900">
             Site Visit Follow-Up Reminders
@@ -188,8 +188,8 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div className="flex p-1 bg-slate-100 rounded-lg">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto lg:shrink-0">
+          <div className="grid grid-cols-3 sm:flex p-1 bg-slate-100 rounded-lg">
             {(
               [
                 { id: 'pending', label: 'Pending' },
@@ -201,7 +201,7 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
+                className={`px-3 py-1.5 rounded-md text-xs font-medium text-center whitespace-nowrap transition-colors ${
                   filter === tab.id
                     ? 'bg-white text-slate-900 shadow-sm font-semibold'
                     : 'text-slate-600 hover:text-slate-900'
@@ -212,32 +212,35 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => void onToggleAlerts()}
-            className={`px-3 py-2 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-              alertsEnabled
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            {alertsEnabled ? (
-              <Bell className="w-3.5 h-3.5" />
-            ) : (
-              <BellOff className="w-3.5 h-3.5 text-slate-400" />
-            )}
-            <span>{alertsEnabled ? 'Browser Alerts On' : 'Enable Alerts'}</span>
-          </button>
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => void onToggleAlerts()}
+              className={`px-3 py-2 rounded-lg border text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                alertsEnabled
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {alertsEnabled ? (
+                <Bell className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <BellOff className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              )}
+              <span>{alertsEnabled ? 'Alerts On' : 'Enable Alerts'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onOpenSchedule}
-            disabled={!hasClients}
-            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-          >
-            <CalendarPlus className="w-3.5 h-3.5" />
-            <span>Schedule Site Visit</span>
-          </button>
+            <button
+              type="button"
+              onClick={onOpenSchedule}
+              disabled={!hasClients}
+              className="px-3 sm:px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <CalendarPlus className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Schedule Visit</span>
+              <span className="hidden sm:inline">Schedule Site Visit</span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -300,12 +303,12 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
             </div>
           </form>
         ) : (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto lg:shrink-0">
             <button
               type="button"
               disabled={settingsSaving}
               onClick={() => void handleToggleAutoPrompt()}
-              className={`px-3 py-2 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`px-3 py-2 rounded-lg border text-xs font-medium text-center transition-colors whitespace-nowrap ${
                 autoPromptBrokerWhatsapp
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                   : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -316,7 +319,7 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
             <button
               type="button"
               onClick={() => setEditingPhone(true)}
-              className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap"
+              className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium text-center transition-colors whitespace-nowrap"
             >
               Edit Number
             </button>
@@ -325,9 +328,9 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                 href={buildBrokerWhatsAppDigestUrl(brokerWhatsapp, pendingReminders)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                className="col-span-2 sm:col-span-1 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-center leading-snug transition-colors"
               >
-                <Send className="w-3.5 h-3.5" />
+                <Send className="w-3.5 h-3.5 shrink-0" />
                 <span>Send Schedule ({pendingReminders.length}) to My WhatsApp</span>
               </a>
             )}
@@ -337,26 +340,26 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
 
       {/* Reminder Timing Summary */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs font-medium text-rose-700">Overdue Contact</p>
+        <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 min-w-0">
+          <p className="text-xs font-medium text-rose-700 truncate">Overdue Contact</p>
           <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
             {stats.overdue}
           </p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs font-medium text-amber-700">Due Within 24h</p>
+        <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 min-w-0">
+          <p className="text-xs font-medium text-amber-700 truncate">Due Within 24h</p>
           <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
             {stats.dueSoon}
           </p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs font-medium text-indigo-700">Upcoming</p>
+        <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 min-w-0">
+          <p className="text-xs font-medium text-indigo-700 truncate">Upcoming</p>
           <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
             {stats.upcoming}
           </p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs font-medium text-emerald-700">Completed</p>
+        <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 min-w-0">
+          <p className="text-xs font-medium text-emerald-700 truncate">Completed</p>
           <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
             {stats.completed}
           </p>
@@ -421,7 +424,7 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
             return (
               <article
                 key={reminder.id}
-                className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
               >
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium">
@@ -463,12 +466,12 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto lg:shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100">
                   <a
                     href={buildTelHref(reminder.clientPhone)}
-                    className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                   >
-                    <Phone className="w-3.5 h-3.5 text-indigo-600" />
+                    <Phone className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                     <span>Call</span>
                   </a>
                   {brokerWhatsapp ? (
@@ -476,18 +479,18 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                       href={buildBrokerWhatsAppReminderUrl(brokerWhatsapp, reminder)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                     >
-                      <Send className="w-3.5 h-3.5" />
+                      <Send className="w-3.5 h-3.5 shrink-0" />
                       <span>My WhatsApp</span>
                     </a>
                   ) : (
                     <button
                       type="button"
                       onClick={focusBrokerWhatsappSetup}
-                      className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                     >
-                      <Send className="w-3.5 h-3.5" />
+                      <Send className="w-3.5 h-3.5 shrink-0" />
                       <span>My WhatsApp</span>
                     </button>
                   )}
@@ -495,9 +498,9 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                     href={buildWhatsAppVisitReminderUrl(reminder)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                   >
-                    <MessageCircle className="w-3.5 h-3.5" />
+                    <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>Client WA</span>
                   </a>
                   <a
@@ -505,9 +508,9 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                     target="_blank"
                     rel="noopener noreferrer"
                     title="Add to Google Calendar"
-                    className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                   >
-                    <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+                    <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                     <span>Google Cal</span>
                   </a>
                   <button
@@ -517,9 +520,9 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                       onToast('Calendar reminder (.ics) downloaded.');
                     }}
                     title="Download .ics calendar alarm"
-                    className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                   >
-                    <Download className="w-3.5 h-3.5 text-slate-600" />
+                    <Download className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                     <span>.ics</span>
                   </button>
 
@@ -528,18 +531,18 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onReschedule(reminder)}
-                        className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                        className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                       >
-                        <Pencil className="w-3.5 h-3.5" />
+                        <Pencil className="w-3.5 h-3.5 shrink-0" />
                         <span>Reschedule</span>
                       </button>
                       <button
                         type="button"
                         disabled={busyId === reminder.id}
                         onClick={() => void handleComplete(reminder.id)}
-                        className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                        className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                         <span>Done</span>
                       </button>
                     </>
@@ -550,9 +553,13 @@ export const SiteVisitsView: React.FC<SiteVisitsViewProps> = ({
                     disabled={busyId === reminder.id}
                     onClick={() => void handleDelete(reminder.id)}
                     title="Delete reminder"
-                    className="w-8 h-8 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center transition-colors disabled:opacity-50"
+                    aria-label="Delete reminder"
+                    className={`${
+                      isPending ? 'col-span-1' : 'col-span-2'
+                    } sm:col-span-1 px-3 py-2 sm:p-0 sm:w-8 sm:h-8 rounded-lg border border-rose-100 sm:border-transparent bg-rose-50/50 sm:bg-transparent text-rose-600 sm:text-slate-500 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors disabled:opacity-50`}
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    <span className="sm:hidden">Delete</span>
                   </button>
                 </div>
               </article>

@@ -406,13 +406,13 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
           return (
             <article
               key={pkg.id}
-              className={`bg-white rounded-xl border p-6 flex flex-col justify-between gap-6 ${
+              className={`bg-white rounded-xl border p-4 sm:p-6 flex flex-col justify-between gap-5 sm:gap-6 ${
                 isBestValue ? 'border-indigo-300' : 'border-slate-200'
               }`}
             >
               <div className="space-y-4">
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <h3 className="text-base font-semibold text-slate-900">
                       {pkg.name}
                     </h3>
@@ -456,7 +456,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                     type="button"
                     disabled={trialDisabled || submitting}
                     onClick={() => void handleActivateTrial(pkg)}
-                    className={`w-full py-2.5 px-4 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
+                    className={`w-full py-2.5 px-3 sm:px-4 rounded-lg text-sm font-semibold transition-colors text-center leading-snug ${
                       trialDisabled
                         ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
                         : 'bg-slate-900 hover:bg-slate-800 text-white'
@@ -478,7 +478,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                       setPayerUpiId('');
                       setPaymentApp('Google Pay');
                     }}
-                    className={`w-full py-2.5 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap inline-flex items-center justify-center gap-2 ${
+                    className={`w-full py-2.5 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors text-center leading-snug inline-flex items-center justify-center gap-2 ${
                       isBestValue
                         ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
                         : 'bg-slate-900 hover:bg-slate-800 text-white'
@@ -595,29 +595,29 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
           />
 
           <div className="relative bg-white rounded-t-2xl sm:rounded-xl max-w-md w-full border border-slate-200 shadow-xl overflow-hidden">
-            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
-              <h3 id="activate-package-title" className="text-base font-semibold text-slate-900">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+              <h3 id="activate-package-title" className="text-sm sm:text-base font-semibold text-slate-900">
                 Pay Owner via Google Pay / UPI
               </h3>
               <button
                 type="button"
                 onClick={() => setSelectedPaidPkg(null)}
                 aria-label="Close dialog"
-                className="w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 flex items-center justify-center transition-colors shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 space-y-5 max-h-[84vh] overflow-y-auto">
-              <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 flex items-center justify-between">
-                <div>
+            <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 max-h-[84vh] overflow-y-auto">
+              <div className="bg-slate-50 rounded-lg border border-slate-200 p-3.5 sm:p-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500">Amount Payable to Owner</p>
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-slate-900 truncate">
                     {selectedPaidPkg.name} ({selectedPaidPkg.durationDays} days)
                   </p>
                 </div>
-                <p className="text-2xl font-bold font-mono tabular-nums text-indigo-700">
+                <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-indigo-700 shrink-0">
                   ₹{selectedPaidPkg.priceINR.toLocaleString('en-IN')}/-
                 </p>
               </div>
