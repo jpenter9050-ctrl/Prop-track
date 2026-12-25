@@ -50,6 +50,9 @@ const DeleteModal = lazy(() =>
 const FollowUpDrawer = lazy(() =>
   import('./components/FollowUpDrawer').then((m) => ({ default: m.FollowUpDrawer }))
 );
+const OwnerDashboardView = lazy(() =>
+  import('./components/OwnerDashboardView').then((m) => ({ default: m.OwnerDashboardView }))
+);
 const PackagesView = lazy(() =>
   import('./components/PackagesView').then((m) => ({ default: m.PackagesView }))
 );
@@ -70,6 +73,7 @@ const SmartMatchesView = lazy(() =>
 );
 import { useBrokerSettings } from './hooks/useBrokerSettings';
 import { useClients } from './hooks/useClients';
+import { useOwnerBrokers } from './hooks/useOwnerBrokers';
 import { useReminders } from './hooks/useReminders';
 import { BROKER_PACKAGES, useSubscription } from './hooks/useSubscription';
 import {
@@ -150,6 +154,19 @@ function CRMWorkspace() {
   } = useBrokerSettings();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('all');
+
+  const {
+    brokers: ownerBrokers,
+    subscriptionsByUid: ownerSubscriptionsByUid,
+    loading: ownerBrokersLoading,
+    error: ownerBrokersError,
+    refreshBrokers: refreshOwnerBrokers,
+  } = useOwnerBrokers(isOwner, activeTab === 'owner');
+
+  const pendingPaymentsCount = useMemo(
+    () => paymentReceipts.filter((r) => r.status === 'submitted').length,
+    [paymentReceipts]
+  );
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [dealFilter, setDealFilter] = useState<string>('all');
@@ -647,6 +664,8 @@ function CRMWorkspace() {
       ? 'Smart Matches'
       : activeTab === 'reminders'
       ? 'Site Visits & Reminders'
+      : activeTab === 'owner'
+      ? 'Owner Dashboard'
       : 'Broker Packages';
 
   const hasActiveFilters =
@@ -781,17 +800,41 @@ function CRMWorkspace() {
           <PWAInstallButton variant="sidebar" />
 
           {isOwner && (
-            <button
-              type="button"
-              onClick={() => {
-                setPlayStoreModalOpen(true);
-                setMobileMenuOpen(false);
-              }}
-              className="w-full px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2.5 transition-colors whitespace-nowrap"
-            >
-              <Smartphone className="w-4 h-4 text-indigo-600" />
-              <span>Play Store App Pack</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('owner');
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-between transition-colors whitespace-nowrap ${
+                  activeTab === 'owner'
+                    ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Users className="w-4 h-4 text-indigo-600" />
+                  <span>Brokers &amp; Payments</span>
+                </span>
+                {pendingPaymentsCount > 0 && (
+                  <span className="font-mono tabular-nums text-xs font-semibold text-amber-700">
+                    {pendingPaymentsCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayStoreModalOpen(true);
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2.5 transition-colors whitespace-nowrap"
+              >
+                <Smartphone className="w-4 h-4 text-indigo-600" />
+                <span>Play Store App Pack</span>
+              </button>
+            </>
           )}
         </div>
 
@@ -1171,7 +1214,7 @@ function CRMWorkspace() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            {activeTab !== 'matches' && activeTab !== 'reminders' && activeTab !== 'packages' && (
+            {activeTab !== 'matches' && activeTab !== 'reminders' && activeTab !== 'packages' && activeTab !== 'owner' && (
               <div className="hidden sm:flex items-center p-1 bg-slate-100 rounded-lg">
                 <button
                   type="button"
@@ -1198,6 +1241,27 @@ function CRMWorkspace() {
                   <span>Table</span>
                 </button>
               </div>
+            )}
+
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('owner')}
+                className={`px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 border ${
+                  activeTab === 'owner'
+                    ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+                aria-current={activeTab === 'owner' ? 'page' : undefined}
+              >
+                <Users className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Brokers</span>
+                {pendingPaymentsCount > 0 && (
+                  <span className="font-mono tabular-nums text-[11px] font-semibold text-amber-700">
+                    ({pendingPaymentsCount})
+                  </span>
+                )}
+              </button>
             )}
 
             <button
@@ -1239,6 +1303,7 @@ function CRMWorkspace() {
 
         <main className="flex-1 max-w-[1320px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
           {activeTab !== 'packages' &&
+            activeTab !== 'owner' &&
             (!subscription || subscription.status !== 'active') && (
             <section
               className={`bg-white rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
@@ -1288,7 +1353,8 @@ function CRMWorkspace() {
           {/* Due / Overdue Site Visit Contact Strip */}
           {dueVisitReminders.length > 0 &&
             activeTab !== 'reminders' &&
-            activeTab !== 'packages' && (() => {
+            activeTab !== 'packages' &&
+            activeTab !== 'owner' && (() => {
               const nextDue = dueVisitReminders[0];
               const isOverdue =
                 getReminderTimingState(nextDue.visitAtMs, nextDue.status) === 'overdue';
@@ -1371,7 +1437,7 @@ function CRMWorkspace() {
             })()}
 
           {/* KPI Summary Row */}
-          {activeTab !== 'packages' && activeTab !== 'reminders' && (
+          {activeTab !== 'packages' && activeTab !== 'reminders' && activeTab !== 'owner' && (
           <section className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
             <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -1464,9 +1530,22 @@ function CRMWorkspace() {
                 >
                   Packages
                 </button>
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('owner')}
+                    className={`px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
+                      activeTab === 'owner'
+                        ? 'bg-white text-slate-900 shadow-sm font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Brokers{pendingPaymentsCount > 0 ? ` (${pendingPaymentsCount})` : ''}
+                  </button>
+                )}
               </div>
 
-              {activeTab !== 'matches' && activeTab !== 'reminders' && activeTab !== 'packages' && (
+              {activeTab !== 'matches' && activeTab !== 'reminders' && activeTab !== 'packages' && activeTab !== 'owner' && (
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 md:max-w-xl">
                   <div className="relative flex-1">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1539,7 +1618,27 @@ function CRMWorkspace() {
 
           {/* Content Area */}
           <section>
-            {activeTab === 'packages' ? (
+            {activeTab === 'owner' && isOwner ? (
+              <Suspense
+                fallback={
+                  <div className="space-y-4">
+                    <div className="h-28 bg-white rounded-xl border border-slate-200 p-5 animate-pulse" />
+                    <div className="h-64 bg-white rounded-xl border border-slate-200 p-5 animate-pulse" />
+                  </div>
+                }
+              >
+                <OwnerDashboardView
+                  brokers={ownerBrokers}
+                  subscriptionsByUid={ownerSubscriptionsByUid}
+                  paymentReceipts={paymentReceipts}
+                  loading={ownerBrokersLoading}
+                  error={ownerBrokersError}
+                  onRefresh={refreshOwnerBrokers}
+                  onVerifyPaymentReceipt={verifyPaymentReceipt}
+                  onToast={showToast}
+                />
+              </Suspense>
+            ) : activeTab === 'packages' ? (
               <Suspense
                 fallback={
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

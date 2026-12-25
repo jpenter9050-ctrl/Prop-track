@@ -24,6 +24,10 @@ ErrorDocument 404 /404.html
   RewriteRule ^(robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|index\.md|about\.html|privacy-policy\.html|terms\.html|refund-policy\.html|support\.html|404\.html)$ - [L]
   RewriteCond %{REQUEST_URI} ^/(\.well-known|api)/
   RewriteRule ^ - [L]
+
+  # Block direct access to dotfiles (except /.well-known) and server/config files
+  RewriteRule (^|/)\. - [F,L]
+  RewriteRule ^(firebase-applet-config\.json|firestore\.rules|package(-lock)?\.json|bun\.lock|server\.ts)$ - [F,L]
 </IfModule>
 
 <IfModule mod_headers.c>

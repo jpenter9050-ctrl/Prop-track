@@ -126,11 +126,20 @@ export async function deleteBrokerAccount(
       throw err;
     }
   }
+  try {
+    await deleteDoc(doc(db, 'brokers', uid));
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code !== 'permission-denied' && code !== 'not-found') {
+      throw err;
+    }
+  }
 
   onProgress?.('Clearing local device storage...');
   try {
     localStorage.removeItem('proptrack_clients_v1');
     localStorage.removeItem('proptrack_visit_alerts_enabled_v1');
+    sessionStorage.removeItem(`proptrack_login_recorded_${uid}`);
   } catch {
     // Ignore storage errors in restricted browsing modes.
   }

@@ -78,7 +78,7 @@ export interface SmartMatch {
   bhkNote?: string;
 }
 
-export type ActiveTab = 'all' | 'seller' | 'buyer' | 'matches' | 'reminders' | 'packages';
+export type ActiveTab = 'all' | 'seller' | 'buyer' | 'matches' | 'reminders' | 'packages' | 'owner';
 export type ViewMode = 'grid' | 'table';
 
 export enum BrokerPlanId {
@@ -217,4 +217,32 @@ export interface BrokerWhatsappSettings {
 export const BROKER_WHATSAPP_LIMITS = {
   PHONE_MIN: 7,
   PHONE_MAX: 32,
+} as const;
+
+export interface BrokerProfileRecord {
+  id: string;
+  ownerId: string;
+  email: string;
+  displayName: string;
+  firstLoginAtMs: number;
+  lastLoginAtMs: number;
+  loginCount: number;
+}
+
+export interface BrokerSubscriptionSummary {
+  planId: BrokerPlanId;
+  planLabel: string;
+  priceINR: number;
+  status: SubscriptionStatus;
+  trialUsed: boolean;
+  expiresAtMs: number;
+}
+
+export const BROKER_PROFILE_LIMITS = {
+  EMAIL_MIN: 3,
+  EMAIL_MAX: 160,
+  DISPLAY_NAME_MIN: 1,
+  DISPLAY_NAME_MAX: 120,
+  LOGIN_COUNT_MIN: 1,
+  LOGIN_COUNT_MAX: 1000000,
 } as const;

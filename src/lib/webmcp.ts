@@ -224,10 +224,10 @@ export function registerPropTrackWebMcpTools(): void {
       },
       execute: async (args) => {
         const pageKey = typeof args?.page === 'string' ? args.page : '';
-        if (!(pageKey in PUBLIC_PAGE_ROUTES)) {
+        if (!Object.prototype.hasOwnProperty.call(PUBLIC_PAGE_ROUTES, pageKey)) {
           return formatJsonResult(
             {
-              error: `Unknown page "${pageKey}". Expected one of: ${Object.keys(PUBLIC_PAGE_ROUTES).join(', ')}.`,
+              error: `Unknown page "${pageKey.slice(0, 64)}". Expected one of: ${Object.keys(PUBLIC_PAGE_ROUTES).join(', ')}.`,
             },
             true
           );

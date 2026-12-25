@@ -501,7 +501,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
       </section>
 
       {/* Client Payment Receipts / Owner Incoming Payments Table */}
-      {isCloudSynced && paymentReceipts.length > 0 && (
+      {isCloudSynced && (isOwner || paymentReceipts.length > 0) && (
         <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -515,6 +515,11 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
             </span>
           </div>
 
+          {paymentReceipts.length === 0 ? (
+            <div className="p-6 text-center text-xs text-slate-600">
+              No UPI payment submissions yet. Open the <span className="font-semibold text-slate-900">Brokers</span> tab in the top bar or sidebar to view all broker logins and payments.
+            </div>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -580,6 +585,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
               </tbody>
             </table>
           </div>
+          )}
         </section>
       )}
 

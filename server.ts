@@ -250,6 +250,25 @@ async function createAppServer(): Promise<void> {
     next();
   });
   app.use(express.json({ limit: '64kb' }));
+  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 400) {
+      if (req.path === '/mcp') {
+        res.status(400).json({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32700, message: 'Invalid JSON payload.' },
+        });
+        return;
+      }
+      res.status(400).json({ error: 'Invalid JSON payload.' });
+      return;
+    }
+    if (err && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 413) {
+      res.status(413).json({ error: 'Payload too large.' });
+      return;
+    }
+    next(err);
+  });
 
   app.get(['/', '/index.html'], (req, res, next) => {
     res.setHeader('Link', DISCOVERY_LINK_HEADER);
@@ -310,10 +329,23 @@ async function createAppServer(): Promise<void> {
     });
   });
 
+  app.options('/mcp', (_req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.status(204).end();
+  });
+
   app.post('/mcp', (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    const body = req.body as { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: Record<string, unknown> } | null;
-    const id = body && ('id' in body) ? body.id : null;
+    const rawBody: unknown = req.body;
+    const isPlainBody = rawBody !== null && typeof rawBody === 'object' && !Array.isArray(rawBody);
+    const body = isPlainBody
+      ? (rawBody as { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown })
+      : null;
+    const rawId = body && Object.prototype.hasOwnProperty.call(body, 'id') ? body.id : null;
+    const id =
+      typeof rawId === 'string' || typeof rawId === 'number' || rawId === null ? rawId : null;
     const method = typeof body?.method === 'string' ? body.method : '';
 
     if (!body || body.jsonrpc !== '2.0' || !method) {
@@ -354,10 +386,16 @@ async function createAppServer(): Promise<void> {
     }
 
     if (method === 'tools/call') {
-      const toolName = typeof body.params?.name === 'string' ? body.params.name : '';
+      const params =
+        body.params !== null && typeof body.params === 'object' && !Array.isArray(body.params)
+          ? (body.params as Record<string, unknown>)
+          : {};
+      const toolName = typeof params.name === 'string' ? params.name : '';
       const args =
-        body.params?.arguments && typeof body.params.arguments === 'object'
-          ? (body.params.arguments as Record<string, unknown>)
+        params.arguments !== null &&
+        typeof params.arguments === 'object' &&
+        !Array.isArray(params.arguments)
+          ? (params.arguments as Record<string, unknown>)
           : {};
 
       if (toolName === 'get_proptrack_overview') {
@@ -409,7 +447,7 @@ async function createAppServer(): Promise<void> {
       res.json({
         jsonrpc: '2.0',
         id,
-        error: { code: -32602, message: `Unknown tool: ${toolName}` },
+        error: { code: -32602, message: `Unknown tool: ${toolName.slice(0, 64)}` },
       });
       return;
     }
@@ -417,7 +455,7 @@ async function createAppServer(): Promise<void> {
     res.json({
       jsonrpc: '2.0',
       id,
-      error: { code: -32601, message: `Method not found: ${method}` },
+      error: { code: -32601, message: `Method not found: ${method.slice(0, 64)}` },
     });
   });
 

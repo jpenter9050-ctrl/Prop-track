@@ -11,6 +11,7 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -22,6 +23,7 @@ import {
   OperationType,
 } from '../lib/firebase';
 import {
+  BROKER_PROFILE_LIMITS,
   BrokerPackageOption,
   BrokerPlanId,
   BrokerSubscription,
@@ -166,6 +168,79 @@ export function useSubscription() {
     );
 
     return unsubscribe;
+  }, [authReady, isCloudSynced, user]);
+
+  // Record verified broker sign-in once per browser session for the owner's dashboard
+  useEffect(() => {
+    if (!authReady || !isCloudSynced || !user || !user.email) return;
+
+    const email = user.email;
+    if (
+      email.length < BROKER_PROFILE_LIMITS.EMAIL_MIN ||
+      email.length > BROKER_PROFILE_LIMITS.EMAIL_MAX
+    ) {
+      return;
+    }
+
+    const sessionKey = `proptrack_login_recorded_${user.uid}`;
+    try {
+      if (sessionStorage.getItem(sessionKey) === '1') {
+        return;
+      }
+    } catch {
+      // Ignore storage access errors in restricted modes.
+    }
+
+    let cancelled = false;
+    const brokerRef = doc(db, 'brokers', user.uid);
+    const displayName = (user.displayName?.trim() || email.split('@')[0] || 'Broker').slice(
+      0,
+      BROKER_PROFILE_LIMITS.DISPLAY_NAME_MAX
+    );
+
+    const recordLogin = async () => {
+      try {
+        const snap = await getDoc(brokerRef);
+        if (cancelled) return;
+        if (!snap.exists()) {
+          await setDoc(brokerRef, {
+            ownerId: user.uid,
+            email,
+            displayName,
+            firstLoginAt: serverTimestamp(),
+            lastLoginAt: serverTimestamp(),
+            loginCount: 1,
+          });
+        } else {
+          const currentCount = Number(snap.data().loginCount) || 1;
+          const nextCount = Math.min(
+            Math.max(1, currentCount + 1),
+            BROKER_PROFILE_LIMITS.LOGIN_COUNT_MAX
+          );
+          if (nextCount > currentCount) {
+            await updateDoc(brokerRef, {
+              email,
+              displayName,
+              lastLoginAt: serverTimestamp(),
+              loginCount: nextCount,
+            });
+          }
+        }
+        try {
+          sessionStorage.setItem(sessionKey, '1');
+        } catch {
+          // Ignore storage errors.
+        }
+      } catch (error) {
+        // Log non-fatal profile tracking errors without blocking broker CRM usage.
+        console.warn('Could not record broker login profile:', error);
+      }
+    };
+
+    void recordLogin();
+    return () => {
+      cancelled = true;
+    };
   }, [authReady, isCloudSynced, user]);
 
   // Sync owner's receiving UPI configuration

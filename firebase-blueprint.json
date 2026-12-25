@@ -464,6 +464,54 @@
         }
       },
       "required": ["clientId", "kind", "text", "ownerId", "createdAt"]
+    },
+    "BrokerProfile": {
+      "title": "BrokerProfile",
+      "description": "Verified broker sign-in record visible only to the broker themselves and the CRM owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the broker."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified Google email address of the broker."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the broker."
+        },
+        "firstLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the broker's first recorded login."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the broker's most recent login."
+        },
+        "loginCount": {
+          "type": "number",
+          "description": "Total number of recorded login sessions."
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "displayName",
+        "firstLoginAt",
+        "lastLoginAt",
+        "loginCount"
+      ]
     }
   },
   "firestore": {
@@ -508,6 +556,12 @@
         "$ref": "#/entities/UpiPaymentReceipt"
       },
       "description": "UPI payment receipts submitted by clients paying the owner account."
+    },
+    "/brokers/{brokerId}": {
+      "schema": {
+        "$ref": "#/entities/BrokerProfile"
+      },
+      "description": "Directory of verified broker logins accessible only to the broker themselves and the platform owner."
     }
   }
 }
