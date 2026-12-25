@@ -270,42 +270,111 @@
         rel="stylesheet"
       />
     </noscript>
+    <style>
+      .pt-sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      .pt-boot {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: #f8fafc;
+        font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      }
+      .pt-boot-header {
+        height: 56px;
+        padding: 0 16px;
+        background: #ffffff;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .pt-boot-logo {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: #4f46e5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .pt-boot-title {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: #0f172a;
+      }
+      .pt-boot-body {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .pt-boot-spinner {
+        width: 28px;
+        height: 28px;
+        border-radius: 9999px;
+        border: 3px solid #e2e8f0;
+        border-top-color: #4f46e5;
+        animation: pt-spin 0.75s linear infinite;
+      }
+      @keyframes pt-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (min-width: 640px) {
+        .pt-boot-header {
+          height: 64px;
+          padding: 0 32px;
+        }
+      }
+    </style>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
     <div id="root">
-      <main class="mx-auto max-w-3xl px-6 py-12 text-slate-800">
-        <header>
-          <h1 class="text-2xl font-bold text-slate-900">PropTrack — Real Estate Broker CRM</h1>
-          <p class="mt-2 text-base text-slate-600">
-            Manage property sellers, buyers, smart BHK buyer-seller matches, site visit reminders,
-            follow-up timelines, and brokerage commissions with instant WhatsApp sharing and cloud sync.
-          </p>
-        </header>
-        <section class="mt-6">
-          <h2 class="text-lg font-semibold text-slate-900">Key Features</h2>
-          <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
-            <li>Seller and Buyer lead management for Apartment, Villa, Plot, and Commercial properties.</li>
-            <li>Smart buyer-seller matching by property type, location, BHK configuration, and budget.</li>
-            <li>Site visit reminders with broker WhatsApp alerts, Google Calendar links, and .ics calendar alarms.</li>
-            <li>Append-only follow-up timeline, commission tracking, CSV export, and JSON backup/restore.</li>
-            <li>Strict per-broker privacy behind verified Google Sign-In.</li>
-          </ul>
-        </section>
-        <section class="mt-6">
-          <h2 class="text-lg font-semibold text-slate-900">Plans (INR)</h2>
-          <p class="mt-2 text-sm text-slate-700">
-            60-Day Free Trial (₹0), Pro 6 Months (₹1,200 / 180 days), and Pro 1 Year (₹2,200 / 365 days).
-          </p>
-        </section>
-        <section class="mt-6">
-          <h2 class="text-lg font-semibold text-slate-900">Contact Support</h2>
-          <p class="mt-2 text-sm text-slate-700">
-            Email: <a class="text-indigo-700 underline" href="mailto:jpenter9050@gmail.com">jpenter9050@gmail.com</a> ·
-            Phone: <a class="text-indigo-700 underline" href="tel:+917039249050">+91 70392 49050</a> ·
-            WhatsApp: <a class="text-indigo-700 underline" href="https://wa.me/917039249050" rel="noopener noreferrer">Chat on WhatsApp</a>
-          </p>
-        </section>
-        <nav class="mt-6 flex flex-wrap gap-4 text-sm text-indigo-700" aria-label="About, legal, support, and machine-readable documentation">
+      <div class="pt-boot" aria-busy="true" aria-label="Loading PropTrack">
+        <div class="pt-boot-header">
+          <div class="pt-boot-logo" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" />
+              <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
+              <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" />
+              <path d="M10 6h4" />
+              <path d="M10 10h4" />
+              <path d="M10 14h4" />
+              <path d="M10 18h4" />
+            </svg>
+          </div>
+          <span class="pt-boot-title">PropTrack</span>
+        </div>
+        <div class="pt-boot-body">
+          <div class="pt-boot-spinner" role="status" aria-label="Loading"></div>
+        </div>
+      </div>
+      <div class="pt-sr-only">
+        <h1>PropTrack — Real Estate Broker CRM</h1>
+        <p>
+          Manage property sellers, buyers, smart BHK buyer-seller matches, site visit reminders,
+          follow-up timelines, and brokerage commissions with instant WhatsApp sharing and cloud sync.
+        </p>
+        <p>
+          Email: <a href="mailto:jpenter9050@gmail.com">jpenter9050@gmail.com</a> ·
+          Phone: <a href="tel:+917039249050">+91 70392 49050</a> ·
+          WhatsApp: <a href="https://wa.me/917039249050" rel="noopener noreferrer">Chat on WhatsApp</a>
+        </p>
+        <nav aria-label="About, legal, support, and machine-readable documentation">
           <a href="/about">About</a>
           <a href="/privacy-policy">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>
@@ -318,8 +387,18 @@
           <a href="/.well-known/api-catalog">Resource Catalog</a>
           <a href="/.well-known/mcp/server-card.json">MCP Server Card</a>
         </nav>
-      </main>
+      </div>
     </div>
+    <noscript>
+      <main class="mx-auto max-w-3xl px-6 py-12 text-slate-800">
+        <h1 class="text-2xl font-bold text-slate-900">PropTrack — Real Estate Broker CRM</h1>
+        <p class="mt-2 text-sm text-slate-700">
+          Please enable JavaScript to open the PropTrack CRM workspace. You can still reach support at
+          <a class="text-indigo-700 underline" href="mailto:jpenter9050@gmail.com">jpenter9050@gmail.com</a> or
+          <a class="text-indigo-700 underline" href="tel:+917039249050">+91 70392 49050</a>.
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
