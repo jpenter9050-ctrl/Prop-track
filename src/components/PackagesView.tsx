@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import QRCode from 'qrcode';
 import {
   Calendar,
   Check,
@@ -99,11 +98,14 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
       setQrDataUrl('');
       return;
     }
-    QRCode.toDataURL(anyUpiUri, {
-      width: 220,
-      margin: 1,
-      color: { dark: '#0f172a', light: '#ffffff' },
-    })
+    import('qrcode')
+      .then(({ default: QRCode }) =>
+        QRCode.toDataURL(anyUpiUri, {
+          width: 220,
+          margin: 1,
+          color: { dark: '#0f172a', light: '#ffffff' },
+        })
+      )
       .then((url) => {
         if (!cancelled) setQrDataUrl(url);
       })

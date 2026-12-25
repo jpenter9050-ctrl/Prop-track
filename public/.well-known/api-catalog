@@ -35,6 +35,11 @@
           "href": "https://prop.bookflats.in/.well-known/assetlinks.json",
           "type": "application/json",
           "title": "Android Digital Asset Links for com.proptrack.crm"
+        },
+        {
+          "href": "https://prop.bookflats.in/.well-known/mcp/server-card.json",
+          "type": "application/json",
+          "title": "PropTrack MCP Server Card (SEP-1649)"
         }
       ]
     }

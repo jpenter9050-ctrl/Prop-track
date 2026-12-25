@@ -55,15 +55,24 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
+          globIgnores: [
+            '**/404.html',
+            '**/about.html',
+            '**/privacy-policy.html',
+            '**/refund-policy.html',
+            '**/support.html',
+            '**/terms.html',
+          ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallbackDenylist: [
             /^\/\.well-known\//,
             /^\/api\//,
+            /^\/mcp$/,
             /^\/robots\.txt$/,
             /^\/sitemap\.xml$/,
             /^\/llms(-full)?\.txt$/,
             /^\/index\.md$/,
-            /^\/(privacy-policy|terms|refund-policy|support)(\.html)?$/,
+            /^\/(about|privacy-policy|terms|refund-policy|support|404)(\.html)?$/,
           ],
           runtimeCaching: [
             {
@@ -123,6 +132,19 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('firebase')) return 'firebase-vendor';
+              if (id.includes('react-dom') || id.includes('/react/')) return 'react-vendor';
+              if (id.includes('lucide-react')) return 'icons-vendor';
+            }
+          },
+        },
       },
     },
     server: {

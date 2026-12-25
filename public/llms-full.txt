@@ -74,6 +74,7 @@ No. All broker data is private and requires verified Google Sign-In. Public mach
 ## Public Resources
 
 - Homepage: https://prop.bookflats.in/
+- About: https://prop.bookflats.in/about
 - Privacy Policy: https://prop.bookflats.in/privacy-policy
 - Terms of Service: https://prop.bookflats.in/terms
 - Refund & Cancellation Policy: https://prop.bookflats.in/refund-policy
@@ -82,4 +83,5 @@ No. All broker data is private and requires verified Google Sign-In. Public mach
 - LLMs Summary: https://prop.bookflats.in/llms.txt
 - XML Sitemap: https://prop.bookflats.in/sitemap.xml
 - Resource Catalog: https://prop.bookflats.in/.well-known/api-catalog
+- MCP Server Card: https://prop.bookflats.in/.well-known/mcp/server-card.json
 - Android Asset Links: https://prop.bookflats.in/.well-known/assetlinks.json

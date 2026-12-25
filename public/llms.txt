@@ -25,10 +25,12 @@ PropTrack (`https://prop.bookflats.in`) is a private, multi-tenant web applicati
 - [Full Documentation for LLMs](https://prop.bookflats.in/llms-full.txt): Detailed feature descriptions, workflows, security architecture, and FAQs.
 - [Sitemap](https://prop.bookflats.in/sitemap.xml): XML sitemap of public URLs.
 - [API & Resource Catalog](https://prop.bookflats.in/.well-known/api-catalog): RFC 9727 linkset listing public machine-readable resources.
+- [MCP Server Card](https://prop.bookflats.in/.well-known/mcp/server-card.json): SEP-1649 MCP server metadata for public read-only tools.
 - [Digital Asset Links](https://prop.bookflats.in/.well-known/assetlinks.json): Android app verification metadata for `com.proptrack.crm`.
 
-## Legal & Support
+## About, Legal & Support
 
+- [About PropTrack](https://prop.bookflats.in/about)
 - [Privacy Policy](https://prop.bookflats.in/privacy-policy)
 - [Terms of Service](https://prop.bookflats.in/terms)
 - [Refund & Cancellation Policy](https://prop.bookflats.in/refund-policy)

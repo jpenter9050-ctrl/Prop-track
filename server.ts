@@ -2,6 +2,7 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import express from 'express';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -12,9 +13,90 @@ const DISCOVERY_LINK_HEADER = [
   '</sitemap.xml>; rel="sitemap"; type="application/xml"',
   '</index.md>; rel="alternate"; type="text/markdown"',
   '</.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json"',
+  '</.well-known/mcp/server-card.json>; rel="describedby"; type="application/json"',
 ].join(', ');
 
 const CONTENT_SIGNAL_HEADER = 'search=yes, ai-input=yes, ai-train=no';
+
+const PUBLIC_ORIGIN = 'https://prop.bookflats.in';
+
+const MCP_TOOLS = [
+  {
+    name: 'get_proptrack_overview',
+    description:
+      'Returns public overview details for PropTrack Real Estate Broker CRM, including features, authentication policy, and public URLs.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_broker_packages',
+    description:
+      'Lists PropTrack broker subscription packages in INR (60-Day Free Trial, Pro 6 Months, Pro 1 Year). Optionally filter by billing_cycle.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        billing_cycle: {
+          type: 'string',
+          enum: ['all', 'trial', '6m', '1y'],
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_support_contact',
+    description:
+      'Returns official PropTrack support contact email, telephone, WhatsApp link, and support page URL.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+] as const;
+
+const MCP_OVERVIEW = {
+  name: 'PropTrack — Real Estate Broker CRM',
+  url: `${PUBLIC_ORIGIN}/`,
+  parentDomain: 'https://bookflats.in/',
+  category: 'Real Estate Broker CRM (Web App & Installable Android PWA)',
+  androidPackageId: 'com.proptrack.crm',
+  authentication: 'Verified Google Sign-In required to access private broker records.',
+  pages: {
+    home: `${PUBLIC_ORIGIN}/`,
+    about: `${PUBLIC_ORIGIN}/about`,
+    support: `${PUBLIC_ORIGIN}/support`,
+    privacyPolicy: `${PUBLIC_ORIGIN}/privacy-policy`,
+    terms: `${PUBLIC_ORIGIN}/terms`,
+    refundPolicy: `${PUBLIC_ORIGIN}/refund-policy`,
+    llmsTxt: `${PUBLIC_ORIGIN}/llms.txt`,
+    llmsFullTxt: `${PUBLIC_ORIGIN}/llms-full.txt`,
+    markdownOverview: `${PUBLIC_ORIGIN}/index.md`,
+    sitemap: `${PUBLIC_ORIGIN}/sitemap.xml`,
+    mcpServerCard: `${PUBLIC_ORIGIN}/.well-known/mcp/server-card.json`,
+  },
+};
+
+const MCP_PACKAGES = [
+  { id: 'trial_60d', cycle: 'trial', name: '60-Day Free Trial', priceInr: 0, durationDays: 60 },
+  { id: 'pro_6m', cycle: '6m', name: 'Pro 6 Months', priceInr: 1200, durationDays: 180 },
+  { id: 'pro_1y', cycle: '1y', name: 'Pro 1 Year', priceInr: 2200, durationDays: 365 },
+];
+
+const MCP_CONTACT = {
+  businessName: 'PropTrack',
+  email: 'jpenter9050@gmail.com',
+  mailtoUrl: 'mailto:jpenter9050@gmail.com',
+  telephone: '+91 70392 49050',
+  telUrl: 'tel:+917039249050',
+  whatsappUrl: 'https://wa.me/917039249050',
+  supportPageUrl: `${PUBLIC_ORIGIN}/support`,
+  aboutPageUrl: `${PUBLIC_ORIGIN}/about`,
+  languages: ['English', 'Hindi'],
+};
 
 function prefersMarkdown(acceptHeader: string | undefined): boolean {
   if (!acceptHeader) return false;
@@ -38,8 +120,53 @@ function prefersMarkdown(acceptHeader: string | undefined): boolean {
 
 function resolvePublicFile(filename: string): string | null {
   const baseDir = process.env.NODE_ENV === 'production' ? DIST_DIR : path.resolve(process.cwd(), 'public');
-  const candidate = path.join(baseDir, filename);
-  return fs.existsSync(candidate) ? candidate : null;
+  const candidate = path.resolve(baseDir, filename);
+  if (!candidate.startsWith(baseDir + path.sep) && candidate !== baseDir) {
+    return null;
+  }
+  return fs.existsSync(candidate) && fs.statSync(candidate).isFile() ? candidate : null;
+}
+
+function sendNotFoundPage(res: express.Response): void {
+  const notFoundFile = resolvePublicFile('404.html');
+  res.status(404);
+  if (notFoundFile) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.sendFile(notFoundFile);
+    return;
+  }
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.send('404 Not Found');
+}
+
+function isAllowedDevMiddlewarePath(req: express.Request): boolean {
+  const reqPath = req.path;
+  if (reqPath === '/' || reqPath === '/index.html') return true;
+  if (reqPath === '/firebase-applet-config.json' && 'import' in req.query) {
+    return true;
+  }
+  if (
+    reqPath.startsWith('/@') ||
+    reqPath.startsWith('/src/') ||
+    reqPath.startsWith('/node_modules/') ||
+    reqPath.startsWith('/assets/') ||
+    reqPath.startsWith('/__')
+  ) {
+    return true;
+  }
+  if (
+    reqPath === '/sw.js' ||
+    reqPath === '/dev-sw.js' ||
+    reqPath === '/registerSW.js' ||
+    reqPath === '/manifest.webmanifest' ||
+    reqPath === '/favicon.ico' ||
+    /^\/workbox-[\w-]+\.js$/.test(reqPath)
+  ) {
+    return true;
+  }
+  const relative = reqPath.replace(/^\/+/, '');
+  if (!relative) return true;
+  return resolvePublicFile(relative) !== null;
 }
 
 async function createAppServer(): Promise<void> {
@@ -55,6 +182,71 @@ async function createAppServer(): Promise<void> {
     if (process.env.NODE_ENV === 'production') {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
+    next();
+  });
+  app.use((req, res, next) => {
+    const acceptEncoding = req.headers['accept-encoding'] || '';
+    if (
+      process.env.NODE_ENV !== 'production' ||
+      req.method === 'HEAD' ||
+      typeof acceptEncoding !== 'string' ||
+      !acceptEncoding.includes('gzip')
+    ) {
+      next();
+      return;
+    }
+
+    const originalWrite = res.write.bind(res);
+    const originalEnd = res.end.bind(res);
+    const chunks: Buffer[] = [];
+    let bypassed = false;
+
+    const shouldCompress = () => {
+      if (res.getHeader('Content-Encoding')) return false;
+      const contentType = String(res.getHeader('Content-Type') || '');
+      return /^(text\/|application\/(javascript|json|linkset\+json|xml|manifest\+json)|image\/svg\+xml)/i.test(
+        contentType
+      );
+    };
+
+    res.write = ((chunk: unknown, encoding?: unknown, cb?: unknown) => {
+      if (bypassed) {
+        return originalWrite(chunk as Buffer, encoding as BufferEncoding, cb as (err?: Error | null) => void);
+      }
+      if (chunk) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), typeof encoding === 'string' ? (encoding as BufferEncoding) : 'utf8'));
+      }
+      if (typeof cb === 'function') cb();
+      return true;
+    }) as typeof res.write;
+
+    res.end = ((chunk?: unknown, encoding?: unknown, cb?: unknown) => {
+      if (bypassed) {
+        return originalEnd(chunk as Buffer, encoding as BufferEncoding, cb as () => void);
+      }
+      if (chunk) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), typeof encoding === 'string' ? (encoding as BufferEncoding) : 'utf8'));
+      }
+      const raw = Buffer.concat(chunks);
+      if (raw.length < 1024 || !shouldCompress()) {
+        bypassed = true;
+        return originalEnd(raw, cb as () => void);
+      }
+      zlib.gzip(raw, (err, compressed) => {
+        bypassed = true;
+        if (err) {
+          originalEnd(raw, cb as () => void);
+          return;
+        }
+        res.setHeader('Content-Encoding', 'gzip');
+        res.append('Vary', 'Accept-Encoding');
+        res.removeHeader('Content-Length');
+        res.setHeader('Content-Length', compressed.length);
+        originalEnd(compressed, cb as () => void);
+      });
+      return res;
+    }) as typeof res.end;
+
     next();
   });
   app.use(express.json({ limit: '64kb' }));
@@ -73,6 +265,16 @@ async function createAppServer(): Promise<void> {
     next();
   });
 
+  app.get('/favicon.ico', (_req, res, next) => {
+    const iconFile = resolvePublicFile('icon.svg');
+    if (!iconFile) {
+      next();
+      return;
+    }
+    res.setHeader('Content-Type', 'image/svg+xml');
+    res.sendFile(iconFile);
+  });
+
   app.get('/.well-known/api-catalog', (_req, res, next) => {
     const catalogFile = resolvePublicFile(path.join('.well-known', 'api-catalog'));
     if (!catalogFile) {
@@ -82,6 +284,141 @@ async function createAppServer(): Promise<void> {
     res.setHeader('Content-Type', 'application/linkset+json; charset=utf-8');
     res.setHeader('Link', DISCOVERY_LINK_HEADER);
     res.sendFile(catalogFile);
+  });
+
+  app.get('/.well-known/mcp/server-card.json', (_req, res, next) => {
+    const cardFile = resolvePublicFile(path.join('.well-known', 'mcp', 'server-card.json'));
+    if (!cardFile) {
+      next();
+      return;
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Link', DISCOVERY_LINK_HEADER);
+    res.sendFile(cardFile);
+  });
+
+  app.get('/mcp', (_req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.json({
+      name: 'in.bookflats.prop/proptrack',
+      version: '1.0.0',
+      protocolVersion: '2025-06-18',
+      serverCard: `${PUBLIC_ORIGIN}/.well-known/mcp/server-card.json`,
+      capabilities: { tools: { listChanged: false } },
+      tools: MCP_TOOLS,
+    });
+  });
+
+  app.post('/mcp', (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    const body = req.body as { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: Record<string, unknown> } | null;
+    const id = body && ('id' in body) ? body.id : null;
+    const method = typeof body?.method === 'string' ? body.method : '';
+
+    if (!body || body.jsonrpc !== '2.0' || !method) {
+      res.status(400).json({
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request.' },
+      });
+      return;
+    }
+
+    if (method === 'notifications/initialized') {
+      res.status(202).end();
+      return;
+    }
+
+    if (method === 'ping') {
+      res.json({ jsonrpc: '2.0', id, result: {} });
+      return;
+    }
+
+    if (method === 'initialize') {
+      res.json({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          protocolVersion: '2025-06-18',
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: 'in.bookflats.prop/proptrack', version: '1.0.0' },
+        },
+      });
+      return;
+    }
+
+    if (method === 'tools/list') {
+      res.json({ jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } });
+      return;
+    }
+
+    if (method === 'tools/call') {
+      const toolName = typeof body.params?.name === 'string' ? body.params.name : '';
+      const args =
+        body.params?.arguments && typeof body.params.arguments === 'object'
+          ? (body.params.arguments as Record<string, unknown>)
+          : {};
+
+      if (toolName === 'get_proptrack_overview') {
+        res.json({
+          jsonrpc: '2.0',
+          id,
+          result: {
+            content: [{ type: 'text', text: JSON.stringify(MCP_OVERVIEW, null, 2) }],
+          },
+        });
+        return;
+      }
+
+      if (toolName === 'list_broker_packages') {
+        const cycle = typeof args.billing_cycle === 'string' ? args.billing_cycle : 'all';
+        if (cycle !== 'all' && cycle !== 'trial' && cycle !== '6m' && cycle !== '1y') {
+          res.json({
+            jsonrpc: '2.0',
+            id,
+            result: {
+              isError: true,
+              content: [{ type: 'text', text: JSON.stringify({ error: 'Invalid billing_cycle.' }) }],
+            },
+          });
+          return;
+        }
+        const packages = cycle === 'all' ? MCP_PACKAGES : MCP_PACKAGES.filter((p) => p.cycle === cycle);
+        res.json({
+          jsonrpc: '2.0',
+          id,
+          result: {
+            content: [{ type: 'text', text: JSON.stringify({ currency: 'INR', packages }, null, 2) }],
+          },
+        });
+        return;
+      }
+
+      if (toolName === 'get_support_contact') {
+        res.json({
+          jsonrpc: '2.0',
+          id,
+          result: {
+            content: [{ type: 'text', text: JSON.stringify(MCP_CONTACT, null, 2) }],
+          },
+        });
+        return;
+      }
+
+      res.json({
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32602, message: `Unknown tool: ${toolName}` },
+      });
+      return;
+    }
+
+    res.json({
+      jsonrpc: '2.0',
+      id,
+      error: { code: -32601, message: `Method not found: ${method}` },
+    });
   });
 
   app.get('/index.md', (_req, res, next) => {
@@ -94,13 +431,14 @@ async function createAppServer(): Promise<void> {
     res.sendFile(mdFile);
   });
 
-  const legalPages: Record<string, string> = {
+  const publicPages: Record<string, string> = {
+    '/about': 'about.html',
     '/privacy-policy': 'privacy-policy.html',
     '/terms': 'terms.html',
     '/refund-policy': 'refund-policy.html',
     '/support': 'support.html',
   };
-  for (const [routePath, fileName] of Object.entries(legalPages)) {
+  for (const [routePath, fileName] of Object.entries(publicPages)) {
     app.get(routePath, (_req, res, next) => {
       const htmlFile = resolvePublicFile(fileName);
       if (!htmlFile) {
@@ -155,19 +493,38 @@ async function createAppServer(): Promise<void> {
         : [],
       appType: 'spa',
     });
+    app.use((req, res, next) => {
+      if ((req.method === 'GET' || req.method === 'HEAD') && !isAllowedDevMiddlewarePath(req)) {
+        sendNotFoundPage(res);
+        return;
+      }
+      next();
+    });
     app.use(vite.middlewares);
   } else {
     app.use('/.well-known', express.static(path.join(DIST_DIR, '.well-known'), { dotfiles: 'allow' }));
-    app.use(express.static(DIST_DIR, { dotfiles: 'deny' }));
-    app.get('*', (_req, res) => {
-      const indexFile = path.join(DIST_DIR, 'index.html');
-      if (!fs.existsSync(indexFile)) {
-        res.status(503).send('Production build missing. Run "npm run build" first.');
-        return;
-      }
-      res.setHeader('Link', DISCOVERY_LINK_HEADER);
-      res.append('Vary', 'Accept');
-      res.sendFile(indexFile);
+    app.use(
+      '/assets',
+      express.static(path.join(DIST_DIR, 'assets'), {
+        dotfiles: 'deny',
+        maxAge: '365d',
+        immutable: true,
+      })
+    );
+    app.use(
+      express.static(DIST_DIR, {
+        dotfiles: 'deny',
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (/\.(png|svg|ico|webp|woff2?)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=2592000');
+          }
+        },
+      })
+    );
+    app.use((_req, res) => {
+      sendNotFoundPage(res);
     });
   }
 

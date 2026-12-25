@@ -1,10 +1,12 @@
 Options -Indexes -MultiViews +SymLinksIfOwnerMatch
 DirectoryIndex index.html
+ErrorDocument 404 /404.html
 
 <IfModule mod_mime.c>
   AddType text/markdown;charset=utf-8 .md
   AddType text/plain;charset=utf-8 .txt
   AddType application/xml;charset=utf-8 .xml
+  AddType application/json;charset=utf-8 .json
 </IfModule>
 
 <IfModule mod_rewrite.c>
@@ -16,23 +18,17 @@ DirectoryIndex index.html
   RewriteCond %{HTTP_ACCEPT} text/markdown [NC]
   RewriteRule ^$ /index.md [L,T=text/markdown;charset=utf-8]
 
-  # Pass through index.html, discovery files, legal pages, and API routes directly
+  # Pass through index.html, discovery files, public pages, and API/MCP routes directly
   RewriteRule ^index\.html$ - [L]
-  RewriteRule ^(privacy-policy|terms|refund-policy|support)$ /$1.html [L]
-  RewriteRule ^(robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|index\.md|privacy-policy\.html|terms\.html|refund-policy\.html|support\.html)$ - [L]
+  RewriteRule ^(about|privacy-policy|terms|refund-policy|support)$ /$1.html [L]
+  RewriteRule ^(robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|index\.md|about\.html|privacy-policy\.html|terms\.html|refund-policy\.html|support\.html|404\.html)$ - [L]
   RewriteCond %{REQUEST_URI} ^/(\.well-known|api)/
   RewriteRule ^ - [L]
-
-  # Route missing client paths cleanly to index.html
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteCond %{REQUEST_FILENAME} !-l
-  RewriteRule . /index.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>
   Header set Content-Signal "search=yes, ai-input=yes, ai-train=no"
-  Header add Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\", </index.md>; rel=\"alternate\"; type=\"text/markdown\", </.well-known/api-catalog>; rel=\"api-catalog\"; type=\"application/linkset+json\""
+  Header add Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\", </index.md>; rel=\"alternate\"; type=\"text/markdown\", </.well-known/api-catalog>; rel=\"api-catalog\"; type=\"application/linkset+json\", </.well-known/mcp/server-card.json>; rel=\"describedby\"; type=\"application/json\""
 
   <FilesMatch "\.(html)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
@@ -43,4 +39,22 @@ DirectoryIndex index.html
     ForceType application/linkset+json
     Header set Content-Type "application/linkset+json; charset=utf-8"
   </Files>
+
+  <Files "server-card.json">
+    Header set Content-Type "application/json; charset=utf-8"
+    Header set Access-Control-Allow-Origin "*"
+  </Files>
+
+  <FilesMatch "\.(png|svg|ico|webp|woff2?)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/plain text/html text/xml text/css text/javascript application/javascript application/json application/linkset+json application/xml application/manifest+json image/svg+xml
+</IfModule>
+
+<IfModule mod_headers.c>
+  SetEnvIf Request_URI "^/assets/" IS_HASHED_ASSET
+  Header set Cache-Control "public, max-age=31536000, immutable" env=IS_HASHED_ASSET
 </IfModule>

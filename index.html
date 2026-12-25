@@ -49,12 +49,67 @@
       content="Manage property sellers, buyers, smart BHK matches, and site visit reminders with instant WhatsApp sharing and cloud sync in PropTrack."
     />
     <meta name="twitter:image" content="https://prop.bookflats.in/pwa-512x512.png" />
+    <link
+      rel="mcp-server-card"
+      href="/.well-known/mcp/server-card.json"
+      title="PropTrack MCP Server Card"
+    />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@graph": [
           {
+            "@type": "Organization",
+            "@id": "https://prop.bookflats.in/#organization",
+            "name": "PropTrack",
+            "alternateName": "PropTrack — Real Estate Broker CRM",
+            "url": "https://prop.bookflats.in/",
+            "logo": "https://prop.bookflats.in/pwa-512x512.png",
+            "image": "https://prop.bookflats.in/pwa-512x512.png",
+            "email": "jpenter9050@gmail.com",
+            "telephone": "+91-70392-49050",
+            "areaServed": {
+              "@type": "Country",
+              "name": "India"
+            },
+            "sameAs": [
+              "https://bookflats.in/",
+              "https://wa.me/917039249050"
+            ],
+            "contactPoint": [
+              {
+                "@type": "ContactPoint",
+                "contactType": "customer support",
+                "email": "jpenter9050@gmail.com",
+                "telephone": "+91-70392-49050",
+                "url": "https://prop.bookflats.in/support",
+                "areaServed": "IN",
+                "availableLanguage": ["English", "Hindi"]
+              }
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://prop.bookflats.in/#website",
+            "url": "https://prop.bookflats.in/",
+            "name": "PropTrack — Real Estate Broker CRM",
+            "inLanguage": "en-IN",
+            "publisher": { "@id": "https://prop.bookflats.in/#organization" }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://prop.bookflats.in/#webpage",
+            "url": "https://prop.bookflats.in/",
+            "name": "PropTrack — Real Estate Broker CRM",
+            "description": "Manage property sellers, buyers, smart BHK matches, and site visit reminders with instant WhatsApp sharing and cloud sync in PropTrack.",
+            "inLanguage": "en-IN",
+            "isPartOf": { "@id": "https://prop.bookflats.in/#website" },
+            "about": { "@id": "https://prop.bookflats.in/#organization" },
+            "publisher": { "@id": "https://prop.bookflats.in/#organization" }
+          },
+          {
             "@type": "WebApplication",
+            "@id": "https://prop.bookflats.in/#app",
             "name": "PropTrack",
             "alternateName": "PropTrack — Real Estate Broker CRM",
             "url": "https://prop.bookflats.in/",
@@ -62,24 +117,101 @@
             "operatingSystem": "Web, Android",
             "description": "Manage property sellers, buyers, smart BHK buyer-seller matches, site visit reminders, WhatsApp sharing, follow-up timelines, and commissions with real-time cloud sync.",
             "image": "https://prop.bookflats.in/pwa-512x512.png",
+            "publisher": { "@id": "https://prop.bookflats.in/#organization" },
             "offers": [
               {
                 "@type": "Offer",
                 "name": "60-Day Free Trial",
                 "price": "0",
-                "priceCurrency": "INR"
+                "priceCurrency": "INR",
+                "availability": "https://schema.org/InStock",
+                "url": "https://prop.bookflats.in/"
               },
               {
                 "@type": "Offer",
                 "name": "Pro 6 Months",
                 "price": "1200",
-                "priceCurrency": "INR"
+                "priceCurrency": "INR",
+                "availability": "https://schema.org/InStock",
+                "url": "https://prop.bookflats.in/"
               },
               {
                 "@type": "Offer",
                 "name": "Pro 1 Year",
                 "price": "2200",
+                "priceCurrency": "INR",
+                "availability": "https://schema.org/InStock",
+                "url": "https://prop.bookflats.in/"
+              }
+            ]
+          },
+          {
+            "@type": "Service",
+            "@id": "https://prop.bookflats.in/#service",
+            "name": "Real Estate Broker CRM Service",
+            "serviceType": "Property Lead Management & Buyer-Seller Matching CRM",
+            "provider": { "@id": "https://prop.bookflats.in/#organization" },
+            "areaServed": {
+              "@type": "Country",
+              "name": "India"
+            },
+            "hasOfferCatalog": { "@id": "https://prop.bookflats.in/#offercatalog" }
+          },
+          {
+            "@type": "OfferCatalog",
+            "@id": "https://prop.bookflats.in/#offercatalog",
+            "name": "PropTrack Broker Subscription Plans",
+            "itemListElement": [
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "60-Day Free Trial"
+                },
+                "price": "0",
                 "priceCurrency": "INR"
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "Pro 6 Months (180 days)"
+                },
+                "price": "1200",
+                "priceCurrency": "INR"
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "Pro 1 Year (365 days)"
+                },
+                "price": "2200",
+                "priceCurrency": "INR"
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "@id": "https://prop.bookflats.in/#breadcrumb",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://prop.bookflats.in/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "About",
+                "item": "https://prop.bookflats.in/about"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Support",
+                "item": "https://prop.bookflats.in/support"
               }
             ]
           },
@@ -118,9 +250,22 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    />
+    <link
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
     <div id="root">
@@ -148,7 +293,16 @@
             60-Day Free Trial (₹0), Pro 6 Months (₹1,200 / 180 days), and Pro 1 Year (₹2,200 / 365 days).
           </p>
         </section>
-        <nav class="mt-6 flex flex-wrap gap-4 text-sm text-indigo-700" aria-label="Legal, support, and machine-readable documentation">
+        <section class="mt-6">
+          <h2 class="text-lg font-semibold text-slate-900">Contact Support</h2>
+          <p class="mt-2 text-sm text-slate-700">
+            Email: <a class="text-indigo-700 underline" href="mailto:jpenter9050@gmail.com">jpenter9050@gmail.com</a> ·
+            Phone: <a class="text-indigo-700 underline" href="tel:+917039249050">+91 70392 49050</a> ·
+            WhatsApp: <a class="text-indigo-700 underline" href="https://wa.me/917039249050" rel="noopener noreferrer">Chat on WhatsApp</a>
+          </p>
+        </section>
+        <nav class="mt-6 flex flex-wrap gap-4 text-sm text-indigo-700" aria-label="About, legal, support, and machine-readable documentation">
+          <a href="/about">About</a>
           <a href="/privacy-policy">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>
           <a href="/refund-policy">Refund Policy</a>
@@ -158,6 +312,7 @@
           <a href="/index.md">Markdown Overview</a>
           <a href="/sitemap.xml">Sitemap</a>
           <a href="/.well-known/api-catalog">Resource Catalog</a>
+          <a href="/.well-known/mcp/server-card.json">MCP Server Card</a>
         </nav>
       </main>
     </div>

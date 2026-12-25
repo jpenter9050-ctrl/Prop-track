@@ -21,12 +21,13 @@ Manage property sellers, buyers, smart BHK buyer-seller matches, site visit remi
 - **6-Month Pro Plan**: ₹1,200 (180 days)
 - **1-Year Pro Plan**: ₹2,200 (365 days)
 
-## Legal & Support
+## About, Legal & Support
 
+- [About PropTrack](/about)
 - [Privacy Policy](/privacy-policy)
 - [Terms of Service](/terms)
 - [Refund & Cancellation Policy](/refund-policy)
-- [Support & Contact](/support) — Email: jpenter9050@gmail.com · WhatsApp: +91 70392 49050
+- [Support & Contact](/support) — Email: [jpenter9050@gmail.com](mailto:jpenter9050@gmail.com) · Phone: [+91 70392 49050](tel:+917039249050) · [WhatsApp](https://wa.me/917039249050)
 
 ## Machine-Readable Resources
 
@@ -34,4 +35,5 @@ Manage property sellers, buyers, smart BHK buyer-seller matches, site visit remi
 - [Full Reference](/llms-full.txt)
 - [XML Sitemap](/sitemap.xml)
 - [Resource Catalog](/.well-known/api-catalog)
+- [MCP Server Card](/.well-known/mcp/server-card.json)
 - [Android Asset Links](/.well-known/assetlinks.json)

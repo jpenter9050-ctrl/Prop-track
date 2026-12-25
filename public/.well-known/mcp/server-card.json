@@ -1,0 +1,61 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-06-18/server-card.schema.json",
+  "name": "in.bookflats.prop/proptrack",
+  "title": "PropTrack — Real Estate Broker CRM",
+  "version": "1.0.0",
+  "description": "Public read-only MCP server card for PropTrack Real Estate Broker CRM. Provides product overview, INR broker package pricing, and official support contact channels. Private broker client records require verified Google Sign-In in the web app and are not exposed via MCP.",
+  "protocolVersion": "2025-06-18",
+  "endpoint": "https://prop.bookflats.in/mcp",
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://prop.bookflats.in/mcp"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://prop.bookflats.in/mcp"
+    }
+  ],
+  "capabilities": {
+    "tools": {
+      "listChanged": false
+    },
+    "resources": {
+      "listChanged": false
+    },
+    "prompts": {
+      "listChanged": false
+    }
+  },
+  "tools": [
+    {
+      "name": "get_proptrack_overview",
+      "description": "Returns public overview details for PropTrack Real Estate Broker CRM, including features, auth policy, and public URLs."
+    },
+    {
+      "name": "list_broker_packages",
+      "description": "Lists PropTrack broker subscription packages in INR (60-Day Free Trial, Pro 6 Months, Pro 1 Year)."
+    },
+    {
+      "name": "get_support_contact",
+      "description": "Returns official PropTrack support contact email, phone, WhatsApp link, and support page URL."
+    }
+  ],
+  "authentication": {
+    "required": false,
+    "notes": "Public metadata tools require no authentication. Private broker CRM data is strictly isolated behind verified Google Sign-In."
+  },
+  "contact": {
+    "email": "jpenter9050@gmail.com",
+    "telephone": "+91 70392 49050",
+    "url": "https://prop.bookflats.in/support"
+  },
+  "documentation": {
+    "homepage": "https://prop.bookflats.in/",
+    "about": "https://prop.bookflats.in/about",
+    "llmsTxt": "https://prop.bookflats.in/llms.txt",
+    "llmsFullTxt": "https://prop.bookflats.in/llms-full.txt",
+    "markdownOverview": "https://prop.bookflats.in/index.md",
+    "sitemap": "https://prop.bookflats.in/sitemap.xml"
+  }
+}

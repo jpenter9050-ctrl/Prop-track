@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BellRing,
   Building2,
@@ -31,20 +31,43 @@ import {
   X,
 } from 'lucide-react';
 import { ClientCard } from './components/ClientCard';
-import { ClientModal } from './components/ClientModal';
-import { ClientTable } from './components/ClientTable';
-import { DeleteAccountModal } from './components/DeleteAccountModal';
-import { DeleteModal } from './components/DeleteModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { FollowUpDrawer } from './components/FollowUpDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { PackagesView } from './components/PackagesView';
-import { PlayStoreModal } from './components/PlayStoreModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
-import { ReminderModal } from './components/ReminderModal';
-import { RestoreModal } from './components/RestoreModal';
-import { SiteVisitsView } from './components/SiteVisitsView';
-import { SmartMatchesView } from './components/SmartMatchesView';
+
+const ClientModal = lazy(() =>
+  import('./components/ClientModal').then((m) => ({ default: m.ClientModal }))
+);
+const ClientTable = lazy(() =>
+  import('./components/ClientTable').then((m) => ({ default: m.ClientTable }))
+);
+const DeleteAccountModal = lazy(() =>
+  import('./components/DeleteAccountModal').then((m) => ({ default: m.DeleteAccountModal }))
+);
+const DeleteModal = lazy(() =>
+  import('./components/DeleteModal').then((m) => ({ default: m.DeleteModal }))
+);
+const FollowUpDrawer = lazy(() =>
+  import('./components/FollowUpDrawer').then((m) => ({ default: m.FollowUpDrawer }))
+);
+const PackagesView = lazy(() =>
+  import('./components/PackagesView').then((m) => ({ default: m.PackagesView }))
+);
+const PlayStoreModal = lazy(() =>
+  import('./components/PlayStoreModal').then((m) => ({ default: m.PlayStoreModal }))
+);
+const ReminderModal = lazy(() =>
+  import('./components/ReminderModal').then((m) => ({ default: m.ReminderModal }))
+);
+const RestoreModal = lazy(() =>
+  import('./components/RestoreModal').then((m) => ({ default: m.RestoreModal }))
+);
+const SiteVisitsView = lazy(() =>
+  import('./components/SiteVisitsView').then((m) => ({ default: m.SiteVisitsView }))
+);
+const SmartMatchesView = lazy(() =>
+  import('./components/SmartMatchesView').then((m) => ({ default: m.SmartMatchesView }))
+);
 import { useBrokerSettings } from './hooks/useBrokerSettings';
 import { useClients } from './hooks/useClients';
 import { useReminders } from './hooks/useReminders';
@@ -1067,22 +1090,30 @@ function CRMWorkspace() {
         </main>
 
         <footer className="border-t border-slate-200 bg-white/80 px-4 py-4">
-          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-            <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="Legal and support">
+          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 text-center sm:text-left">
+            <nav className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1" aria-label="About, legal, and support">
+              <a href="/about" className="hover:text-indigo-700 transition-colors">About</a>
               <a href="/privacy-policy" className="hover:text-indigo-700 transition-colors">Privacy Policy</a>
               <a href="/terms" className="hover:text-indigo-700 transition-colors">Terms</a>
               <a href="/refund-policy" className="hover:text-indigo-700 transition-colors">Refund Policy</a>
               <a href="/support" className="hover:text-indigo-700 transition-colors">Support</a>
             </nav>
-            <span>
-              Support:{' '}
+            <span className="break-words">
+              <a href="mailto:jpenter9050@gmail.com" className="hover:text-indigo-700 transition-colors">
+                jpenter9050@gmail.com
+              </a>{' '}
+              ·{' '}
+              <a href="tel:+917039249050" className="font-medium text-slate-700 hover:text-indigo-700 whitespace-nowrap">
+                +91 70392 49050
+              </a>{' '}
+              ·{' '}
               <a
                 href="https://wa.me/917039249050"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-slate-700 hover:text-indigo-700"
+                className="font-medium text-slate-700 hover:text-indigo-700 whitespace-nowrap"
               >
-                +91 70392 49050
+                WhatsApp
               </a>
             </span>
           </div>
@@ -1509,19 +1540,29 @@ function CRMWorkspace() {
           {/* Content Area */}
           <section>
             {activeTab === 'packages' ? (
-              <PackagesView
-                subscription={subscription}
-                ownerPaymentConfig={ownerPaymentConfig}
-                paymentReceipts={paymentReceipts}
-                isCloudSynced={isCloudSynced}
-                isOwner={isOwner}
-                daysRemaining={daysRemaining}
-                onGoogleSignIn={handleGoogleSignIn}
-                onActivatePackage={activatePackage}
-                onSaveOwnerPaymentConfig={saveOwnerPaymentConfig}
-                onVerifyPaymentReceipt={verifyPaymentReceipt}
-                onToast={showToast}
-              />
+              <Suspense
+                fallback={
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {[1, 2, 3].map((n) => (
+                      <div key={n} className="h-64 bg-white rounded-xl border border-slate-200 p-5 animate-pulse" />
+                    ))}
+                  </div>
+                }
+              >
+                <PackagesView
+                  subscription={subscription}
+                  ownerPaymentConfig={ownerPaymentConfig}
+                  paymentReceipts={paymentReceipts}
+                  isCloudSynced={isCloudSynced}
+                  isOwner={isOwner}
+                  daysRemaining={daysRemaining}
+                  onGoogleSignIn={handleGoogleSignIn}
+                  onActivatePackage={activatePackage}
+                  onSaveOwnerPaymentConfig={saveOwnerPaymentConfig}
+                  onVerifyPaymentReceipt={verifyPaymentReceipt}
+                  onToast={showToast}
+                />
+              </Suspense>
             ) : activeTab === 'reminders' ? (
               remindersLoading ? (
                 <div className="space-y-3">
@@ -1533,23 +1574,33 @@ function CRMWorkspace() {
                   ))}
                 </div>
               ) : (
-                <SiteVisitsView
-                  reminders={reminders}
-                  hasClients={clients.length > 0}
-                  hasMore={hasMoreReminders}
-                  onLoadMore={loadMoreReminders}
-                  alertsEnabled={alertsEnabled}
-                  brokerWhatsapp={brokerWhatsapp}
-                  autoPromptBrokerWhatsapp={autoPromptBrokerWhatsapp}
-                  settingsSaving={settingsSaving}
-                  onSaveBrokerWhatsapp={saveBrokerWhatsapp}
-                  onToggleAlerts={handleToggleAlerts}
-                  onOpenSchedule={() => handleOpenScheduleReminder(clients[0] || null)}
-                  onReschedule={handleOpenRescheduleReminder}
-                  onComplete={handleCompleteReminder}
-                  onDelete={handleDeleteReminder}
-                  onToast={showToast}
-                />
+                <Suspense
+                  fallback={
+                    <div className="space-y-3">
+                      {[1, 2].map((n) => (
+                        <div key={n} className="h-28 bg-white rounded-xl border border-slate-200 p-5 animate-pulse" />
+                      ))}
+                    </div>
+                  }
+                >
+                  <SiteVisitsView
+                    reminders={reminders}
+                    hasClients={clients.length > 0}
+                    hasMore={hasMoreReminders}
+                    onLoadMore={loadMoreReminders}
+                    alertsEnabled={alertsEnabled}
+                    brokerWhatsapp={brokerWhatsapp}
+                    autoPromptBrokerWhatsapp={autoPromptBrokerWhatsapp}
+                    settingsSaving={settingsSaving}
+                    onSaveBrokerWhatsapp={saveBrokerWhatsapp}
+                    onToggleAlerts={handleToggleAlerts}
+                    onOpenSchedule={() => handleOpenScheduleReminder(clients[0] || null)}
+                    onReschedule={handleOpenRescheduleReminder}
+                    onComplete={handleCompleteReminder}
+                    onDelete={handleDeleteReminder}
+                    onToast={showToast}
+                  />
+                </Suspense>
               )
             ) : loading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1594,10 +1645,20 @@ function CRMWorkspace() {
                   </div>
                 </div>
               ) : (
-                <SmartMatchesView
-                  matches={smartMatches}
-                  onScheduleMatchVisit={handleScheduleMatchVisit}
-                />
+                <Suspense
+                  fallback={
+                    <div className="space-y-3">
+                      {[1, 2].map((n) => (
+                        <div key={n} className="h-32 bg-white rounded-xl border border-slate-200 p-5 animate-pulse" />
+                      ))}
+                    </div>
+                  }
+                >
+                  <SmartMatchesView
+                    matches={smartMatches}
+                    onScheduleMatchVisit={handleScheduleMatchVisit}
+                  />
+                </Suspense>
               )
             ) : filteredClients.length === 0 ? (
               <div className="bg-white rounded-xl border border-dashed border-slate-300 p-10 text-center max-w-lg mx-auto my-6">
@@ -1646,15 +1707,21 @@ function CRMWorkspace() {
               </div>
             ) : viewMode === 'table' ? (
               <div className="space-y-4">
-                <ClientTable
-                  clients={filteredClients}
-                  nextRemindersByClientId={nextRemindersByClientId}
-                  onEdit={handleOpenEdit}
-                  onDuplicateAsActive={(c) => void handleDuplicateAsActive(c)}
-                  onScheduleReminder={(c) => handleOpenScheduleReminder(c)}
-                  onOpenFollowUps={setFollowUpClient}
-                  onDelete={setDeleteTarget}
-                />
+                <Suspense
+                  fallback={
+                    <div className="h-52 bg-white rounded-xl border border-slate-200 p-5 animate-pulse" />
+                  }
+                >
+                  <ClientTable
+                    clients={filteredClients}
+                    nextRemindersByClientId={nextRemindersByClientId}
+                    onEdit={handleOpenEdit}
+                    onDuplicateAsActive={(c) => void handleDuplicateAsActive(c)}
+                    onScheduleReminder={(c) => handleOpenScheduleReminder(c)}
+                    onOpenFollowUps={setFollowUpClient}
+                    onDelete={setDeleteTarget}
+                  />
+                </Suspense>
                 {hasMoreClients && (
                   <div className="flex justify-center">
                     <button
@@ -1701,7 +1768,8 @@ function CRMWorkspace() {
 
         <footer className="border-t border-slate-200 bg-white px-3 sm:px-6 lg:px-8 py-4 mt-auto">
           <div className="max-w-[1320px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 text-center sm:text-left">
-            <nav className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1" aria-label="Legal and support">
+            <nav className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1" aria-label="About, legal, and support">
+              <a href="/about" className="hover:text-indigo-700 transition-colors">About</a>
               <a href="/privacy-policy" className="hover:text-indigo-700 transition-colors">Privacy Policy</a>
               <a href="/terms" className="hover:text-indigo-700 transition-colors">Terms</a>
               <a href="/refund-policy" className="hover:text-indigo-700 transition-colors">Refund Policy</a>
@@ -1713,83 +1781,103 @@ function CRMWorkspace() {
                 jpenter9050@gmail.com
               </a>{' '}
               ·{' '}
+              <a href="tel:+917039249050" className="hover:text-indigo-700 transition-colors whitespace-nowrap">
+                +91 70392 49050
+              </a>{' '}
+              ·{' '}
               <a
                 href="https://wa.me/917039249050"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-indigo-700 transition-colors whitespace-nowrap"
               >
-                WhatsApp +91 70392 49050
+                WhatsApp
               </a>
             </span>
           </div>
         </footer>
       </div>
 
-      {/* Modals */}
-      <ClientModal
-        isOpen={modalOpen}
-        editingClient={editingClient}
-        existingClients={clients}
-        onClose={() => setModalOpen(false)}
-        onSave={handleSaveClient}
-        onToast={showToast}
-      />
+      {/* Modals (lazy-loaded only when opened) */}
+      <Suspense fallback={null}>
+        {modalOpen && (
+          <ClientModal
+            isOpen={modalOpen}
+            editingClient={editingClient}
+            existingClients={clients}
+            onClose={() => setModalOpen(false)}
+            onSave={handleSaveClient}
+            onToast={showToast}
+          />
+        )}
 
-      <FollowUpDrawer
-        client={followUpClient}
-        onClose={() => setFollowUpClient(null)}
-        onToast={showToast}
-      />
+        {followUpClient && (
+          <FollowUpDrawer
+            client={followUpClient}
+            onClose={() => setFollowUpClient(null)}
+            onToast={showToast}
+          />
+        )}
 
-      <DeleteModal
-        client={deleteTarget}
-        onCancel={() => setDeleteTarget(null)}
-        onConfirm={handleConfirmDelete}
-      />
+        {deleteTarget && (
+          <DeleteModal
+            client={deleteTarget}
+            onCancel={() => setDeleteTarget(null)}
+            onConfirm={handleConfirmDelete}
+          />
+        )}
 
-      <RestoreModal
-        pendingRecords={pendingRestore?.records ?? null}
-        reminderCount={pendingRestore?.reminders.length ?? 0}
-        fileName={pendingRestore?.fileName ?? ''}
-        onCancel={() => setPendingRestore(null)}
-        onExecute={handleExecuteRestore}
-      />
+        {pendingRestore && (
+          <RestoreModal
+            pendingRecords={pendingRestore.records}
+            reminderCount={pendingRestore.reminders.length}
+            fileName={pendingRestore.fileName}
+            onCancel={() => setPendingRestore(null)}
+            onExecute={handleExecuteRestore}
+          />
+        )}
 
-      <ReminderModal
-        isOpen={reminderModalOpen}
-        clients={clients}
-        preselectedClient={reminderClient}
-        editingReminder={editingReminder}
-        defaultLocation={reminderDefaultLocation}
-        defaultNote={reminderDefaultNote}
-        brokerWhatsapp={brokerWhatsapp}
-        autoPromptBrokerWhatsapp={autoPromptBrokerWhatsapp}
-        onClose={() => setReminderModalOpen(false)}
-        onSaveCreate={createReminder}
-        onSaveReschedule={rescheduleReminder}
-        onToast={showToast}
-      />
+        {reminderModalOpen && (
+          <ReminderModal
+            isOpen={reminderModalOpen}
+            clients={clients}
+            preselectedClient={reminderClient}
+            editingReminder={editingReminder}
+            defaultLocation={reminderDefaultLocation}
+            defaultNote={reminderDefaultNote}
+            brokerWhatsapp={brokerWhatsapp}
+            autoPromptBrokerWhatsapp={autoPromptBrokerWhatsapp}
+            onClose={() => setReminderModalOpen(false)}
+            onSaveCreate={createReminder}
+            onSaveReschedule={rescheduleReminder}
+            onToast={showToast}
+          />
+        )}
 
-      <PlayStoreModal
-        isOpen={playStoreModalOpen}
-        onClose={() => setPlayStoreModalOpen(false)}
-        onToast={showToast}
-      />
+        {playStoreModalOpen && (
+          <PlayStoreModal
+            isOpen={playStoreModalOpen}
+            onClose={() => setPlayStoreModalOpen(false)}
+            onToast={showToast}
+          />
+        )}
 
-      <DeleteAccountModal
-        isOpen={deleteAccountModalOpen}
-        userEmail={user?.email || ''}
-        leadCount={clients.length}
-        reminderCount={reminders.length}
-        onBackupFirst={handleExportBackup}
-        onClose={() => setDeleteAccountModalOpen(false)}
-        onConfirmDelete={async (onProgress) => {
-          if (!user) throw new Error('Please sign in first.');
-          await deleteBrokerAccount(user, onProgress);
-          showToast('Your broker account and data have been permanently deleted.');
-        }}
-      />
+        {deleteAccountModalOpen && (
+          <DeleteAccountModal
+            isOpen={deleteAccountModalOpen}
+            userEmail={user?.email || ''}
+            leadCount={clients.length}
+            reminderCount={reminders.length}
+            onBackupFirst={handleExportBackup}
+            onClose={() => setDeleteAccountModalOpen(false)}
+            onConfirmDelete={async (onProgress) => {
+              if (!user) throw new Error('Please sign in first.');
+              await deleteBrokerAccount(user, onProgress);
+              showToast('Your broker account and data have been permanently deleted.');
+            }}
+          />
+        )}
+      </Suspense>
 
       <OfflineIndicator />
 
